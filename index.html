@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101828">
+  <title>JobPilot v0.1</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">JP</div>
+        <div><strong>JobPilot</strong><small>Job search workspace</small></div>
+        <span class="version">v0.1</span>
+      </div>
+      <nav class="nav">
+        <button class="nav-item active" data-view="dashboard"><span>▦</span> Dashboard</button>
+        <button class="nav-item" data-view="applications"><span>▤</span> Applications</button>
+        <button class="nav-item" data-view="capture"><span>＋</span> Add a job</button>
+        <button class="nav-item" data-view="settings"><span>⚙</span> Settings</button>
+      </nav>
+      <div class="sidebar-note">
+        <span class="status-dot"></span>
+        <div><strong>v0.1 local mode</strong><small>Your records stay in this browser.</small></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="menuToggle" aria-label="Open navigation">☰</button>
+        <div><p class="eyebrow" id="todayLabel">YOUR WORKSPACE</p><h1 id="pageTitle">Dashboard</h1></div>
+        <button class="primary-button top-add" id="topAdd">＋ <span>Add job</span></button>
+      </header>
+
+      <section class="view active" id="view-dashboard">
+        <div class="welcome">
+          <div>
+            <p class="eyebrow light">YOUR JOB SEARCH, ORGANIZED</p>
+            <h2>Make your next move<br class="desktop-break"> with confidence.</h2>
+            <p class="welcome-copy">Keep every application, interview, and next step in one place.</p>
+            <button class="welcome-button" id="welcomeAdd">＋ Capture a job</button>
+          </div>
+          <div class="welcome-orbit" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit-core">JP</div><span class="orbit-star star-one">✦</span><span class="orbit-star star-two">✧</span></div>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-icon blue">▤</div><p>Total applications</p><strong id="statTotal">0</strong><small>All tracked opportunities</small></article>
+          <article class="stat-card"><div class="stat-icon purple">◷</div><p>In progress</p><strong id="statProgress">0</strong><small>Saved or submitted</small></article>
+          <article class="stat-card"><div class="stat-icon orange">▣</div><p>Interviews</p><strong id="statInterviews">0</strong><small>Interview-stage roles</small></article>
+          <article class="stat-card"><div class="stat-icon green">↗</div><p>Offers</p><strong id="statOffers">0</strong><small>Potential opportunities</small></article>
+        </div>
+
+        <div class="content-grid">
+          <section class="panel">
+            <div class="panel-heading"><div><h3>Recent applications</h3><p>Your latest tracked opportunities</p></div><button class="text-button" data-goto="applications">View all →</button></div>
+            <div id="recentList" class="application-list"></div>
+          </section>
+          <section class="panel action-panel">
+            <div class="panel-heading"><div><h3>Quick actions</h3><p>Keep the momentum going</p></div></div>
+            <button class="quick-action" data-goto="capture"><span class="quick-icon">＋</span><span><strong>Add a new job</strong><small>Capture a vacancy or referral</small></span><b>→</b></button>
+            <button class="quick-action" data-goto="applications"><span class="quick-icon lavender">☷</span><span><strong>Review applications</strong><small>Update statuses and details</small></span><b>→</b></button>
+            <div class="tip-box"><span>✦</span><div><strong>Small steps add up</strong><p>Record the next action for each active application so nothing gets forgotten.</p></div></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-applications">
+        <div class="toolbar">
+          <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search company, role, or location…"></label>
+          <select id="statusFilter" aria-label="Filter by status"><option value="all">All statuses</option><option>Saved</option><option>Applied</option><option>Interview</option><option>Offer</option><option>Rejected</option><option>Withdrawn</option></select>
+          <button class="primary-button" id="listAdd">＋ Add job</button>
+        </div>
+        <section class="panel table-panel">
+          <div class="panel-heading"><div><h3>All applications</h3><p id="resultCount">0 opportunities</p></div></div>
+          <div id="allApplications" class="application-list"></div>
+        </section>
+      </section>
+
+      <section class="view" id="view-capture">
+        <div class="form-intro"><p class="eyebrow">JOB INTAKE</p><h2>Capture an opportunity</h2><p>Add the essentials now. You can fill in more details later.</p></div>
+        <form id="jobForm" class="panel job-form">
+          <div class="form-section-title"><span>01</span><div><h3>Job details</h3><p>Tell JobPilot what you found.</p></div></div>
+          <div class="form-grid">
+            <label>Company name <span class="required">*</span><input name="company" required maxlength="120" placeholder="e.g. Northstar Coffee"></label>
+            <label>Job title <span class="required">*</span><input name="role" required maxlength="120" placeholder="e.g. Outlet Crew"></label>
+            <label>Location<input name="location" maxlength="120" placeholder="City, area, or remote"></label>
+            <label>Source<select name="source"><option>Job poster</option><option>Job board</option><option>WhatsApp</option><option>Referral</option><option>Company website</option><option>Other</option></select></label>
+            <label>Email contact<input name="email" type="email" maxlength="180" placeholder="recruitment@example.com"></label>
+            <label>WhatsApp contact<input name="whatsapp" maxlength="40" placeholder="Phone number, if available"></label>
+            <label>Application deadline<input name="deadline" type="date"></label>
+            <label>Status<select name="status"><option>Saved</option><option>Applied</option><option>Interview</option><option>Offer</option><option>Rejected</option><option>Withdrawn</option></select></label>
+          </div>
+          <label class="full-label">Job description / pasted poster text<textarea name="description" rows="5" maxlength="12000" placeholder="Paste the vacancy details here…"></textarea><small class="field-hint">v0.1 stores this text. AI extraction will be added in a later version.</small></label>
+          <label class="full-label">Next action<input name="nextAction" maxlength="200" placeholder="e.g. Tailor CV and send application"></label>
+          <div class="form-footer"><p><span class="required">*</span> Required fields</p><div><button type="button" class="secondary-button" id="cancelForm">Cancel</button><button type="submit" class="primary-button">Save job →</button></div></div>
+        </form>
+      </section>
+
+      <section class="view" id="view-settings">
+        <div class="form-intro"><p class="eyebrow">WORKSPACE</p><h2>Settings</h2><p>Manage your local JobPilot experience.</p></div>
+        <section class="panel settings-panel">
+          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.1 · Mobile-first local prototype</p></div><span class="pill status-saved">v0.1</span></div>
+          <div class="settings-row"><div class="settings-symbol">▤</div><div class="settings-copy"><strong>Storage</strong><p>Records are stored in this browser using localStorage. They are not synced across devices.</p></div></div>
+          <div class="settings-row"><div class="settings-symbol">✦</div><div class="settings-copy"><strong>AI provider integration</strong><p>Not connected in v0.1. A secure server-side API proxy is required before adding real API keys.</p></div><span class="pill pill-muted">Coming later</span></div>
+          <div class="settings-row"><div class="settings-symbol">⇩</div><div class="settings-copy"><strong>Export your data</strong><p>Download your application records as a JSON backup.</p></div><button class="secondary-button" id="exportData">Export JSON</button></div>
+          <div class="settings-row danger-row"><div class="settings-symbol">⌫</div><div class="settings-copy"><strong>Clear local data</strong><p>Remove all JobPilot records from this browser. This cannot be undone.</p></div><button class="danger-button" id="clearData">Clear data</button></div>
+        </section>
+      </section>
+
+      <footer class="footer"><span>JobPilot <b>v0.1</b></span><span>Built for your next opportunity.</span></footer>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
