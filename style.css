@@ -175,3 +175,9 @@ html[data-theme="dark"] .nav-subitem.active{background:#26334a;color:#b8c5ff}
 @media(max-width:700px){.sidebar{overflow:hidden}.nav{min-height:0}.pagination-controls{align-items:flex-start;flex-direction:column}.pagination-controls>div{width:100%}.pagination-controls button{flex:1}.tool-form .form-footer>div{width:100%}.tool-form .form-footer button{flex:1}.context-preview pre{max-height:240px}}
 html[data-theme="dark"] .context-preview{background:#111925;border-color:#354056}
 html[data-theme="dark"] .context-preview pre{color:#aeb8ca}
+
+/* v0.12: stable context previews and supporting-document library */
+#docContextPreview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}.field-hint{color:var(--muted,#667085);font-size:.78rem}.cv-library-list{display:grid;gap:10px;margin-top:16px}.context-preview pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}.app-info .field-hint{display:block;margin-top:4px}
+
+/* Avoid repeating the same page title in the global top bar and submenu intro. */
+#view-communications > .view-intro h2,.tool-workspace > .view-intro h2{display:none}

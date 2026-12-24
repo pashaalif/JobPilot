@@ -8,6 +8,8 @@
   const views = ["dashboard", "applications", "capture", "documents", "communications", "cv-library", "followups", "settings", "tool-email", "tool-whatsapp", "tool-interview", "tool-followupEmail", "tool-followupWhatsApp"];
   let currentPage = 1;
   let applications = loadApplications();
+  let nextPublicId = 1;
+  let dataLoadFailed = false;
   let toastTimer;
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -16,14 +18,44 @@
   function loadApplications() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
+      const parsed = saved ? JSON.parse(saved) : [];
+      if (!Array.isArray(parsed)) throw new Error("Application data is not an array; original data was left untouched.");
+      // Non-destructive, idempotent migration. Never remove legacy fields or keys.
+      const used = new Set(parsed.map(x => x && x.publicId).filter(Boolean));
+      let seq = Number(localStorage.getItem("jobpilot.v12.nextApplicationNumber") || 1);
+      for (const item of parsed) {
+        if (!item || typeof item !== "object") continue;
+        if (!item.id) item.id = makeId();
+        if (!item.publicId) {
+          while (used.has(`JP-${String(seq).padStart(6,"0")}`)) seq++;
+          item.publicId = `JP-${String(seq++).padStart(6,"0")}`;
+          used.add(item.publicId);
+        }
+        if (!item.generatedContent || typeof item.generatedContent !== "object") item.generatedContent = {};
+        if (!Array.isArray(item.requiredDocuments)) item.requiredDocuments = [];
+        if (!item.cvType) item.cvType = "general";
+      }
+      // Persist migrated records only after a serialized snapshot has been created.
+      if (saved && parsed.some(x => x && x.publicId)) {
+        try {
+          const backupKey = "jobpilot.v12.preMigrationBackup";
+          if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, JSON.stringify({createdAt:new Date().toISOString(), raw:saved}));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+          localStorage.setItem("jobpilot.v12.nextApplicationNumber", String(seq));
+          localStorage.setItem("jobpilot.v12.migrationVersion", "1");
+        } catch (migrationError) { dataLoadFailed = true; console.warn("JobPilot migration snapshot could not be written; original key retained and future writes blocked for safety.", migrationError); }
+      }
+      return parsed;
     } catch (error) {
-      console.warn("Could not read JobPilot data:", error);
+      dataLoadFailed = true;
+      console.error("Could not read JobPilot data; original storage will not be overwritten:", error);
+      try { showToast("Application data could not be read. Original data is preserved; export or recover it before editing."); } catch {}
       return [];
     }
   }
 
   function persist() {
+    if (dataLoadFailed) { showToast("Save blocked to protect unreadable existing data. Reload or restore a backup first."); return false; }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(applications));
       window.dispatchEvent(new CustomEvent("jobpilot:local-data-changed", { detail: { source: "applications" } }));
@@ -102,12 +134,14 @@
     const location = escapeHTML(job.location || "Location not specified");
     const status = escapeHTML(job.status || "Saved");
     const date = prettyDate(job.updatedAt || job.createdAt);
+    const cvLabel = ({fnb:"Hospitality",admin:"Customer service / administration",general:"General / digital / creative"})[job.cvType] || job.cvType || "CV type not set";
     return `
       <article class="app-row app-row-clickable" data-open-job="${escapeHTML(job.id)}" tabindex="0" role="button" aria-label="View application details for ${title} at ${company}">
         <div class="company-avatar">${escapeHTML(initials(job.company))}</div>
         <div class="app-info">
           <strong>${title}</strong>
           <small>${company} · ${location}</small>
+          <small class="field-hint">${escapeHTML(job.publicId || "ID pending")} · CV: ${escapeHTML(cvLabel)}</small>
           ${job.nextAction ? `<small class="app-next-action">Next: ${escapeHTML(job.nextAction)}</small>` : ""}
         </div>
         <div class="app-side">
@@ -129,26 +163,41 @@
     const modal = $("#applicationDetail");
     const input = (name, label, value, type="text", full=false) => `<label class="detail-edit-field ${full?'full':''}"><span>${label}</span>${type==='textarea'?`<textarea name="${name}" rows="3">${escapeHTML(value||"")}</textarea>`:`<input name="${name}" type="${type}" value="${escapeHTML(value||"")}" ${type==='date'?'':''}>`}</label>`;
     $("#detailTitle").textContent = job.role || "Job application";
-    $("#detailCompany").textContent = [job.company, job.location].filter(Boolean).join(" · ");
+    $("#detailCompany").textContent = [job.publicId || "ID pending", job.company, job.location].filter(Boolean).join(" · ");
     const body = $("#detailBody");
     body.innerHTML = `<form id="detailEditForm" class="detail-edit-form">
       ${input('company','Company',job.company)}${input('role','Job title',job.role)}${input('location','Location',job.location)}
       <label class="detail-edit-field"><span>Status</span><select name="status">${["Saved","Applied","No Response","Interview","Offer","Rejected","Withdrawn"].map(x=>`<option ${x===(job.status||'Saved')?'selected':''}>${x}</option>`).join('')}</select></label>
       ${input('source','Source',job.source)}${input('deadline','Application deadline',job.deadline,'date')}${input('email','Recruiter email',job.email,'email')}${input('whatsapp','WhatsApp contact',job.whatsapp)}
       ${input('recruiterName','Recruiter name',job.recruiterName)}${input('interviewDate','Interview date & time',job.interviewDate,'datetime-local')}${input('followUpDate','Follow-up date',job.followUpDate,'date')}${input('nextAction','Next action',job.nextAction)}
-      ${input('conversationNotes','Recruiter conversation notes',job.conversationNotes,'textarea',true)}${input('requirements','Requirements',job.requirements,'textarea',true)}${input('applicationInstructions','Application instructions',job.applicationInstructions,'textarea',true)}${input('description','Job description',job.description,'textarea',true)}
-    </form><section class="activity-history"><h3>Activity history</h3>${(Array.isArray(job.timeline)?job.timeline:[]).slice().reverse().map(item=>`<p><strong>${escapeHTML(item.type||'Update')}</strong> · ${escapeHTML(new Date(item.at||Date.now()).toLocaleString())}${item.from?` · ${escapeHTML(item.from)} → ${escapeHTML(item.to||'')}`:''}</p>`).join('')||'<p>No activity recorded yet.</p>'}</section>`;
+      <label class="detail-edit-field full"><span>CV type</span><select name="cvType"><option value="general" ${job.cvType==='general'?'selected':''}>General / Digital / Creative</option><option value="fnb" ${job.cvType==='fnb'?'selected':''}>Food &amp; Beverage / Hospitality</option><option value="admin" ${job.cvType==='admin'?'selected':''}>Customer Service / Administration</option></select></label>${input('conversationNotes','Recruiter conversation notes',job.conversationNotes,'textarea',true)}${input('requirements','Requirements',job.requirements,'textarea',true)}${input('applicationInstructions','Application instructions',job.applicationInstructions,'textarea',true)}${input('description','Job description',job.description,'textarea',true)}
+      <label class="detail-edit-field full"><span>CV type</span><select name="cvType"><option value="general" ${job.cvType==='general'?'selected':''}>General / Digital / Creative</option><option value="fnb" ${job.cvType==='fnb'?'selected':''}>Food &amp; Beverage / Hospitality</option><option value="admin" ${job.cvType==='admin'?'selected':''}>Customer Service / Administration</option></select></label>
+    </form><section class="activity-history"><h3>Saved job poster</h3>${job.posterDataUrl?`<img src="${job.posterDataUrl}" alt="Saved job poster" style="max-width:100%;max-height:420px;object-fit:contain"><p><a href="${job.posterDataUrl}" download="${escapeHTML((job.publicId||'job')+'-poster.png')}">Open / download poster</a></p>`:'<p>No poster attached.</p>'}<label class="detail-edit-field"><span>Replace poster image (max 1.3 MB)</span><input type="file" id="replaceJobPoster" accept="image/*"></label></section><section class="activity-history"><h3>Required documents · review checklist</h3>${(job.requiredDocuments||[]).map((d,i)=>`<p>${escapeHTML(d.name||d)} — ${escapeHTML(d.status||'Needs review')}</p>`).join('')||'<p>No requirements extracted yet. Add requirements manually in the application instructions.</p>'}</section><section class="activity-history"><h3>Activity history</h3>${(Array.isArray(job.timeline)?job.timeline:[]).slice().reverse().map(item=>`<p><strong>${escapeHTML(item.type||'Update')}</strong> · ${escapeHTML(new Date(item.at||Date.now()).toLocaleString())}${item.from?` · ${escapeHTML(item.from)} → ${escapeHTML(item.to||'')}`:''}</p>`).join('')||'<p>No activity recorded yet.</p>'}</section>`;
     // datetime-local inputs require a local YYYY-MM-DDTHH:mm value.
     const dt = body.querySelector('[name="interviewDate"]');
     if (dt && job.interviewDate) { const d = new Date(job.interviewDate); if (!Number.isNaN(d.getTime())) dt.value = new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); }
     modal.dataset.jobId = id;
     modal.hidden = false;
     document.body.classList.add("modal-open");
+    const replacePosterInput = $("#replaceJobPoster");
+    if (replacePosterInput) replacePosterInput.addEventListener("change", async () => {
+      const file = replacePosterInput.files && replacePosterInput.files[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/") || file.size > 1300000) { showToast("Choose an image under 1.3 MB so it can be safely stored in this browser."); replacePosterInput.value = ""; return; }
+      try {
+        const dataUrl = await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file)});
+        const updated = {...job, posterDataUrl:dataUrl, updatedAt:new Date().toISOString()};
+        applications = applications.map(item=>item.id===id?updated:item);
+        if (!persist()) return;
+        renderAll(); showToast("Job poster replaced and saved."); showApplicationDetails(id);
+      } catch (error) { console.error(error); showToast("Could not read the poster image. The previous attachment remains unchanged."); }
+    });
     $("#detailSave").onclick = () => {
       const form = $("#detailEditForm"); if (!form.reportValidity()) return;
       const data = new FormData(form); const updated = {...job};
       const previousStatus = job.status || "Saved";
-      for (const [key,value] of data.entries()) updated[key] = String(value).trim();
+      for (const [key,value] of data.entries()) { if (!key.startsWith("requiredDocStatus")) updated[key] = String(value).trim(); }
+      updated.requiredDocuments = (Array.isArray(job.requiredDocuments)?job.requiredDocuments:[]).map((doc,i)=>({...doc,status:String(data.get(`requiredDocStatus${i}`)||doc.status||"Needs review")}));
       const now = new Date().toISOString();
       updated.timeline = Array.isArray(updated.timeline) ? updated.timeline : [];
       if (updated.status !== previousStatus) updated.timeline.push({at:now,type:"status",from:previousStatus,to:updated.status});
@@ -160,7 +209,7 @@
       if (!persist()) return;
       renderAll();
       $("#detailTitle").textContent = updated.role || "Job application";
-      $("#detailCompany").textContent = [updated.company, updated.location].filter(Boolean).join(" · ");
+      $("#detailCompany").textContent = [updated.publicId || "ID pending", updated.company, updated.location].filter(Boolean).join(" · ");
       showToast("Application details saved.");
       showApplicationDetails(id);
     };
@@ -244,6 +293,18 @@
     setTimeout(() => $("#jobForm").elements.company.focus(), 100);
   }
 
+  function suggestCvType(role, description) {
+    const text = (role + " " + description).toLowerCase();
+    if (/restaurant|waiter|waitress|barista|kitchen|food|beverage|hospitality|hotel|server/.test(text)) return "fnb";
+    if (/admin|administr|customer service|customer support|reception|front office|data entry|clerk|call center/.test(text)) return "admin";
+    return "general";
+  }
+  function extractRequiredDocuments(text) {
+    const known = ["CV", "Cover letter", "SKCK", "Ijazah", "Transkrip nilai", "KTP", "Pas foto", "Sertifikat", "Portofolio", "Surat lamaran"];
+    const lower = text.toLowerCase();
+    return known.filter(name => lower.includes(name.toLowerCase())).map(name => ({name, status:"Needs review", source:"Job instructions", confirmed:false}));
+  }
+
   function saveJob(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -257,9 +318,22 @@
 
     const duplicate = applications.find(item => String(item.company||'').trim().toLowerCase() === company.toLowerCase() && String(item.role||'').trim().toLowerCase() === role.toLowerCase());
     if (duplicate && !window.confirm(`A similar application already exists: ${duplicate.role} at ${duplicate.company}. Save another record anyway?`)) return;
+    if (selectedPosterDataUrl && selectedPosterDataUrl.length > 1800000) {
+      showToast("This poster is too large for safe localStorage storage. Please use a smaller image before saving.");
+      return;
+    }
     const now = new Date().toISOString();
+    let publicSeq = Number(localStorage.getItem("jobpilot.v12.nextApplicationNumber") || 1);
+    const existingPublicIds = new Set(applications.map(x => x.publicId).filter(Boolean));
+    while (existingPublicIds.has(`JP-${String(publicSeq).padStart(6,"0")}`)) publicSeq++;
+    const publicId = `JP-${String(publicSeq).padStart(6,"0")}`;
+    localStorage.setItem("jobpilot.v12.nextApplicationNumber", String(publicSeq + 1));
     const job = {
       id: makeId(),
+      publicId,
+      cvType: String(data.get("cvType") || suggestCvType(String(data.get("role")||""), String(data.get("description")||""))),
+      posterDataUrl: selectedPosterDataUrl || "",
+      requiredDocuments: extractRequiredDocuments(String(data.get("applicationInstructions")||"") + "\n" + String(data.get("requirements")||"")),
       company,
       role,
       location: String(data.get("location") || "").trim(),

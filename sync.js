@@ -65,7 +65,8 @@
     return {
       applications: window.JobPilotData?.getApplications?.() || JSON.parse(localStorage.getItem(APP_KEY) || "[]"),
       extra: extra && typeof extra === "object" ? extra : { uploaded: [] },
-      schemaVersion: 1
+      schemaVersion: 2,
+      appVersion: "0.12"
     };
   }
 
@@ -77,7 +78,7 @@
       if (!prior) { byId.set(item.id, item); continue; }
       const winner = String(item.updatedAt || item.createdAt || "") >= String(prior.updatedAt || prior.createdAt || "") ? item : prior;
       const loser = winner === item ? prior : item;
-      const merged = { ...loser, ...winner, generatedContent: { ...(loser.generatedContent || {}), ...(winner.generatedContent || {}) } };
+      const merged = { ...loser, ...winner, posterDataUrl: winner.posterDataUrl || loser.posterDataUrl || "", requiredDocuments: [...(Array.isArray(loser.requiredDocuments)?loser.requiredDocuments:[]), ...(Array.isArray(winner.requiredDocuments)?winner.requiredDocuments:[])].filter((d,i,a)=>a.findIndex(x=>String(x.name||x).toLowerCase()===String(d.name||d).toLowerCase())===i), generatedContent: { ...(loser.generatedContent || {}), ...(winner.generatedContent || {}) } };
       const types = new Set([...Object.keys(prior.generatedContent || {}), ...Object.keys(item.generatedContent || {})]);
       for (const type of types) {
         const a = prior.generatedContent?.[type], b = item.generatedContent?.[type];
@@ -105,11 +106,22 @@
         if (!old || String(item.updatedAt || "") >= String(old.updatedAt || "")) map.set(item.id, item);
       }
     }
-    // Preserve cloud-only/local-only extension fields while using the merged uploaded-CV list.
-    return { ...local, ...cloud, uploaded: [...map.values()] };
+    const docs = new Map();
+    for (const d of [...(Array.isArray(local.documents)?local.documents:[]), ...(Array.isArray(cloud.documents)?cloud.documents:[])]) {
+      if (!d || !d.id) continue;
+      const prior=docs.get(d.id);
+      if (!prior || String(d.updatedAt||"") >= String(prior.updatedAt||"")) docs.set(d.id,d);
+    }
+    // Preserve extension fields and merge both the uploaded CVs and additional documents by stable ID.
+    return { ...local, ...cloud, uploaded: [...map.values()], documents: [...docs.values()] };
   }
 
   function applyPayload(payload) {
+    // Snapshot the current local payload before any cloud pull/restore can replace it.
+    try {
+      const backupKey = "jobpilot.v12.preCloudApplyBackup";
+      if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, JSON.stringify({createdAt:new Date().toISOString(), payload:localPayload()}));
+    } catch (e) { throw new Error("Could not create a local recovery snapshot; cloud data was not applied. Export a backup and free storage space first."); }
     suppressLocalPush = true;
     try {
       const apps = Array.isArray(payload?.applications) ? payload.applications : [];
@@ -136,7 +148,8 @@
       const merged = {
         applications: mergeApplications(local.applications, cloud.applications),
         extra: mergeExtra(local.extra, cloud.extra),
-        schemaVersion: 1
+        schemaVersion: Math.max(Number(local.schemaVersion)||1, Number(cloud.schemaVersion)||1, 2),
+        appVersion: "0.12"
       };
       applyPayload(merged);
       return { exists: true, merged: true, payload: merged, updatedAt: data.updated_at };

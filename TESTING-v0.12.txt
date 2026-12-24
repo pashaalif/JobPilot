@@ -1,0 +1,17 @@
+JobPilot v0.12 — Test report
+
+Automated/static checks run during packaging:
+- JavaScript syntax checks for app.js, features.js, sync.js, local-db.js.
+- Existing static-check suite.
+- HTML duplicate ID check and required feature hooks check.
+- ZIP integrity and required asset checks.
+- Migration helper checks using synthetic legacy records (see tests/v0.12-migration-checks.js).
+
+Important limitations:
+- Browser-based interactive tests and live AI generation were not run in a real browser in this environment.
+- Live Supabase authentication, schema compatibility, conflict handling, and cloud file-byte synchronization require testing with the user's configured Supabase project.
+- localStorage has strict size limits. v0.12 limits poster/document data URL size; large files must be reduced before saving.
+- The IndexedDB layer remains a mirror/recovery mechanism, not a transactional source of truth.
+- Migration backup is stored in localStorage; if storage is already full, migration leaves the original application key in place and logs a warning. Export a JSON backup before upgrading.
+- Required-document extraction is heuristic over saved text/instructions, not an AI poster vision extraction pipeline. Review extracted items manually.
+- CV recommendation is rule-based and user-overridable.

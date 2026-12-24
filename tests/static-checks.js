@@ -26,6 +26,6 @@ assert(app.includes('sortApplications') && app.includes('methodFilter') && app.i
 assert(features.includes('SELECTED CV CONTENT') && features.includes('DATE AND APPLICATION CONTEXT') && features.includes('ADDITIONAL TASK INSTRUCTIONS'), 'AI prompt must include selected CV, dates, and task instructions');
 assert(features.includes('saveDraft(job.id,type,text,true)'), 'Generated tool drafts must save by their own type');
 assert(features.includes('data-tool-panel="${e.detail.view.replace'), 'Tool page context preview routing must be wired');
-console.log('JobPilot v0.11 static checks: PASS');
+console.log('JobPilot v0.12 static checks: PASS');
 console.log(`Dedicated generator pages: ${toolTypes.join(', ')}`);
 console.log('Unique HTML IDs, navigation coverage, application controls, and AI context checks passed.');

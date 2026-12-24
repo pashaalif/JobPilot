@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101828">
-  <title>JobPilot v0.11 — Personal Job Workspace</title>
+  <title>JobPilot v0.12 — Personal Job Workspace</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -14,7 +14,7 @@
       <div class="brand">
         <div class="brand-mark"><img src="icon.svg" alt="" width="27" height="27"></div>
         <div><strong>JobPilot</strong><small>Job search workspace</small></div>
-        <span class="version">v0.11</span>
+        <span class="version">v0.12</span>
       </div>
       <nav class="nav" aria-label="Main navigation">
         <div class="nav-group">
@@ -24,7 +24,7 @@
         <button class="nav-item" data-view="applications"><span>▤</span> Applications</button>
         <div class="nav-group documents-nav-group">
           <div class="nav-parent-row"><button class="nav-item" data-view="documents"><span>✦</span> Documents</button></div>
-          <div class="nav-submenu"><button class="nav-subitem" data-view="documents">Generated Documents</button><button class="nav-subitem" data-view="cv-library">CV Library</button></div>
+          <div class="nav-submenu"><button class="nav-subitem" data-view="documents">Generated Documents</button><button class="nav-subitem" data-view="cv-library">CV Library</button><button class="nav-subitem" data-view="additional-documents">Additional Documents Library</button></div>
         </div>
         <div class="nav-group communication-nav-group">
           <div class="nav-parent-row"><button class="nav-item" data-view="communications"><span>☏</span> Communication &amp; Preparation</button></div>
@@ -127,7 +127,8 @@
             <label>Company name <span class="required">*</span><input name="company" required maxlength="120" placeholder="e.g. Northstar Coffee"></label>
             <label>Job title <span class="required">*</span><input name="role" required maxlength="120" placeholder="e.g. Outlet Crew"></label>
             <label>Location<input name="location" maxlength="120" placeholder="City, area, or remote"></label>
-            <label>Source<select name="source"><option>Job poster</option><option>Job board</option><option>WhatsApp</option><option>Referral</option><option>Company website</option><option>Other</option></select></label>
+            <label>CV type<select name="cvType"><option value="">Auto-detect from role</option><option value="general">General / Digital / Creative</option><option value="fnb">Food &amp; Beverage / Hospitality</option><option value="admin">Customer Service / Administration</option></select><small class="field-hint">Suggested based on the role; you can change it.</small></label>
+          <label>Source<select name="source"><option>Job poster</option><option>Job board</option><option>WhatsApp</option><option>Referral</option><option>Company website</option><option>Other</option></select></label>
             <label>Email contact<input name="email" type="email" maxlength="180" placeholder="recruitment@example.com"></label>
             <label>WhatsApp contact<input name="whatsapp" maxlength="40" placeholder="Phone number, if available"></label>
             <label>Application deadline<input name="deadline" type="date"></label>
@@ -144,7 +145,7 @@
 
 
       <section class="view" id="view-documents">
-        
+        <div class="view-intro"><p class="eyebrow">DOCUMENT WORKSPACE</p><h2>Generated Documents</h2><p>Create and manage application documents using the selected vacancy and CV.</p></div>
         <section class="panel job-form feature-panel">
           <div class="form-grid">
             <label>Job application<select id="docJobSelect"></select></label>
@@ -153,14 +154,22 @@
             <label>Output language<select id="docLanguage"><option value="auto">Detect from vacancy</option><option value="en">English</option><option value="id">Indonesian</option></select></label>
           </div>
           <label class="full-label">Your factual profile / additional experience<textarea id="docProfile" rows="4" placeholder="Optional updates to your CV, genuine experience, skills, or achievements. Do not include anything you cannot verify."></textarea></label>
+          <details class="context-preview" open><summary>AI context preview</summary><pre id="docContextPreview">Choose a job to preview the context used for document generation.</pre></details>
           <label class="full-label">Saved draft versions<select id="docVersions"><option value="current">Current draft</option></select></label>
           <label class="full-label">Generated draft (editable)<textarea id="docOutput" rows="16" placeholder="Choose a job and generate a draft…"></textarea></label>
-          <div class="form-footer feature-actions"><div class="feature-action-left"><button class="secondary-button" id="generateDoc" type="button">✦ Generate with AI</button><button class="secondary-button" id="copyDoc" type="button">Copy text</button></div><div class="feature-action-right"><button class="secondary-button" id="exportDocx" type="button">Export DOCX</button><button class="primary-button" id="exportPdf" type="button">Export PDF</button></div></div>
+          <div class="form-footer feature-actions"><div class="feature-action-left"><button class="secondary-button" id="generateDoc" type="button">✦ Generate with AI</button><button class="secondary-button" id="saveDocDraft" type="button">Save Draft</button><button class="secondary-button" id="copyDoc" type="button">Copy text</button></div><div class="feature-action-right"><button class="secondary-button" id="exportDocx" type="button">Export DOCX</button><button class="primary-button" id="exportPdf" type="button">Export PDF</button></div></div>
           <div id="docStatus" class="ai-status" role="status">Select a vacancy to start. Generated content uses the vacancy language unless overridden.</div>
           <div id="sendActions" class="send-actions" hidden><a id="emailDraftLink" class="primary-button" target="_blank" rel="noopener">Open prefilled email</a><a id="whatsappDraftLink" class="secondary-button" target="_blank" rel="noopener">Open prefilled WhatsApp</a><small>Messages are drafts. Review recipients, message and attachments, then send manually.</small></div>
         </section>
       </section>
 
+      <section class="view" id="view-additional-documents">
+        <div class="view-intro"><p class="eyebrow">DOCUMENT WORKSPACE</p><h2>Additional Documents Library</h2><p>Keep supporting documents and track expiry dates. Files remain local unless a verified sync/backup path supports their contents.</p></div>
+        <section class="panel job-form feature-panel">
+          <div class="form-grid"><label>Document name<input id="extraDocName" maxlength="160" placeholder="e.g. SKCK / Diploma / Certificate"></label><label>Category<select id="extraDocCategory"><option>SKCK</option><option>Diploma / Ijazah</option><option>Transcript</option><option>Photograph</option><option>Certificate</option><option>Portfolio</option><option>Other</option></select></label><label>Issue date<input id="extraDocIssue" type="date"></label><label>Expiry date<input id="extraDocExpiry" type="date"></label><label class="full-label">Notes<textarea id="extraDocNotes" rows="2" placeholder="Issuer, verification, or other notes"></textarea></label><label class="full-label">File<input id="extraDocFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"></label></div>
+          <button class="primary-button" type="button" id="saveExtraDoc">Add document</button><div id="extraDocumentsList" class="cv-library-list"></div>
+        </section>
+      </section>
       <section class="view" id="view-communications">
         <div class="view-intro"><p class="eyebrow">COMMUNICATION WORKSPACE</p><h2>Communication &amp; Preparation</h2><p>Each tool has an independent form, output, and saved draft history.</p></div>
         <section class="panel communication-panel"><div class="communication-tool-grid">
