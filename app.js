@@ -5,7 +5,7 @@
   const AI_SETTINGS_KEY = "jobpilot.v03.geminiSettings";
   const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
   let selectedPosterDataUrl = "";
-  const views = ["dashboard", "applications", "capture", "documents", "cv-library", "followups", "settings"];
+  const views = ["dashboard", "applications", "capture", "documents", "communications", "cv-library", "followups", "settings"];
   let applications = loadApplications();
   let toastTimer;
 
@@ -69,7 +69,7 @@
     if (!views.includes(view)) return;
     $$(".view").forEach(section => section.classList.toggle("active", section.id === `view-${view}`));
     $$(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === view));
-    const titles = { dashboard: "Dashboard", applications: "Applications", capture: "Add a job", documents: "Documents", "cv-library": "CV library", followups: "Follow-ups", settings: "Settings" };
+    const titles = { dashboard: "Dashboard", applications: "Applications", capture: "Add a job", documents: "Documents", communications: "Communication & Preparation", "cv-library": "CV library", followups: "Follow-ups", settings: "Settings" };
     $("#pageTitle").textContent = titles[view];
     $("#sidebar").classList.remove("open");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -98,7 +98,7 @@
           <span class="row-date">${date}</span>
           ${compact ? "" : `<div class="row-actions">
             <select aria-label="Change status for ${title}" data-status-id="${escapeHTML(job.id)}">
-              ${["Saved", "Applied", "Interview", "Offer", "Rejected", "Withdrawn"].map(option => `<option ${option === status ? "selected" : ""}>${option}</option>`).join("")}
+              ${["Saved", "Applied", "No Response", "Interview", "Offer", "Rejected", "Withdrawn"].map(option => `<option ${option === status ? "selected" : ""}>${option}</option>`).join("")}
             </select>
             <button type="button" data-delete-id="${escapeHTML(job.id)}" aria-label="Delete ${title}" title="Delete application">×</button>
           </div>`}
@@ -130,8 +130,12 @@
     $("#detailSave").onclick = () => {
       const form = $("#detailEditForm"); if (!form.reportValidity()) return;
       const data = new FormData(form); const updated = {...job};
+      const previousStatus = job.status || "Saved";
       for (const [key,value] of data.entries()) updated[key] = String(value).trim();
-      updated.updatedAt = new Date().toISOString();
+      const now = new Date().toISOString();
+      if (updated.status === "Applied" && previousStatus !== "Applied") updated.appliedAt = now;
+      else if (updated.status === "Applied" && !updated.appliedAt) updated.appliedAt = updated.createdAt || now;
+      updated.updatedAt = now;
       applications = applications.map(item => item.id === id ? updated : item);
       if (!persist()) return;
       renderAll();
@@ -226,6 +230,7 @@
       followUpDate: String(data.get("followUpDate") || ""),
       conversationNotes: String(data.get("conversationNotes") || "").trim(),
       status: String(data.get("status") || "Saved"),
+      appliedAt: String(data.get("status") || "Saved") === "Applied" ? now : "",
       description: String(data.get("description") || "").trim(),
       requirements: String(data.get("requirements") || "").trim(),
       applicationInstructions: String(data.get("applicationInstructions") || "").trim(),
@@ -249,8 +254,11 @@
   function updateStatus(id, status) {
     const job = applications.find(item => item.id === id);
     if (!job) return;
+    const now = new Date().toISOString();
+    if (status === "Applied" && job.status !== "Applied") job.appliedAt = now;
+    if (status !== "Applied" && job.status === "Applied") job.appliedAt = job.appliedAt || job.updatedAt || now;
     job.status = status;
-    job.updatedAt = new Date().toISOString();
+    job.updatedAt = now;
     if (persist()) {
       renderAll();
       showToast(`Status updated to ${status}.`);
@@ -271,7 +279,7 @@
   function exportData() {
     const backup = {
       app: "JobPilot",
-      version: "0.7",
+      version: "0.8",
       exportedAt: new Date().toISOString(),
       applications
     };
@@ -777,6 +785,13 @@
 
   function bindEvents() {
     $$(".nav-item").forEach(button => button.addEventListener("click", () => navigate(button.dataset.view)));
+    const dashboardMenuToggle = $("#dashboardMenuToggle");
+    if (dashboardMenuToggle) dashboardMenuToggle.addEventListener("click", () => {
+      const menu = $("#dashboardSubmenu");
+      const opening = menu.hidden;
+      menu.hidden = !opening;
+      dashboardMenuToggle.setAttribute("aria-expanded", String(opening));
+    });
     $$("[data-goto]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.goto)));
     $("#topAdd").addEventListener("click", openCapture);
     $("#welcomeAdd").addEventListener("click", openCapture);
@@ -825,10 +840,36 @@
     render: renderAll
   };
 
+  function updateNoResponseStatuses() {
+    const now = Date.now();
+    const fourteenDays = 14 * 24 * 60 * 60 * 1000;
+    let changed = false;
+    applications.forEach(job => {
+      if (job.status !== "Applied") return;
+      const appliedTime = Date.parse(job.appliedAt || job.createdAt || "");
+      if (!Number.isFinite(appliedTime)) return;
+      if (now - appliedTime >= fourteenDays) {
+        job.status = "No Response";
+        job.noResponseAt = new Date().toISOString();
+        job.updatedAt = job.noResponseAt;
+        changed = true;
+      }
+    });
+    if (changed) {
+      persist();
+      renderAll();
+      showToast("Applications with no response after 14 days were updated.");
+    }
+  }
+
   function initialize() {
     const now = new Date();
     $("#todayLabel").textContent = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }).toUpperCase();
     bindEvents();
+    updateNoResponseStatuses();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") updateNoResponseStatuses();
+    });
     const savedTheme = localStorage.getItem("jobpilot.theme") || "light";
     document.documentElement.dataset.theme = savedTheme;
     const themeButton = $("#themeToggle");

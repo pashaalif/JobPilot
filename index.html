@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101828">
-  <title>JobPilot v0.7 — Personal Job Workspace</title>
+  <title>JobPilot v0.8 — Personal Job Workspace</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -14,13 +14,21 @@
       <div class="brand">
         <div class="brand-mark"><img src="icon.svg" alt="" width="27" height="27"></div>
         <div><strong>JobPilot</strong><small>Job search workspace</small></div>
-        <span class="version">v0.7</span>
+        <span class="version">v0.8</span>
       </div>
       <nav class="nav">
-        <button class="nav-item active" data-view="dashboard"><span>▦</span> Dashboard</button>
+        <div class="nav-group">
+          <div class="nav-parent-row">
+            <button class="nav-item active" data-view="dashboard"><span>▦</span> Dashboard</button>
+            <button class="nav-expand" id="dashboardMenuToggle" type="button" aria-label="Show dashboard actions" aria-expanded="false">⌄</button>
+          </div>
+          <div class="nav-submenu" id="dashboardSubmenu" hidden>
+            <button class="nav-subitem" data-view="capture">＋ Add a job</button>
+          </div>
+        </div>
         <button class="nav-item" data-view="applications"><span>▤</span> Applications</button>
-        <button class="nav-item" data-view="capture"><span>＋</span> Add a job</button>
         <button class="nav-item" data-view="documents"><span>✦</span> Documents</button>
+        <button class="nav-item" data-view="communications"><span>☏</span> Communication &amp; Preparation</button>
         <button class="nav-item" data-view="cv-library"><span>▧</span> CV library</button>
         <button class="nav-item" data-view="followups"><span>◷</span> Follow-ups</button>
         <button class="nav-item" data-view="settings"><span>⚙</span> Settings</button>
@@ -147,6 +155,33 @@
         </section>
       </section>
 
+      <section class="view" id="view-communications">
+        <div class="view-intro">
+          <p class="eyebrow">MESSAGES &amp; PREPARATION</p>
+          <h2>Communication &amp; Preparation</h2>
+          <p>Generate practical messages and interview preparation for a selected application. Review every draft before sending.</p>
+        </div>
+        <section class="panel communication-panel">
+          <div class="form-grid">
+            <label>Job application<select id="commJobSelect"></select></label>
+            <label>Output language<select id="commLanguage"><option value="auto">Detect from vacancy</option><option value="en">English</option><option value="id">Indonesian</option></select></label>
+          </div>
+          <label class="full-label">Your factual profile / additional experience<textarea id="commProfile" rows="3" placeholder="Optional factual updates to personalize the message."></textarea></label>
+          <div class="communication-tool-grid">
+            <button class="communication-tool" type="button" data-comm-type="email"><span class="communication-tool-icon">✉</span><strong>Application email</strong><small>Generate a subject and email body.</small><span class="tool-action">Generate draft →</span></button>
+            <button class="communication-tool" type="button" data-comm-type="whatsapp"><span class="communication-tool-icon">☏</span><strong>WhatsApp message</strong><small>Prepare a concise application message.</small><span class="tool-action">Generate draft →</span></button>
+            <button class="communication-tool" type="button" data-comm-type="interview"><span class="communication-tool-icon">◇</span><strong>Interview preparation</strong><small>Practice likely questions and truthful answer outlines.</small><span class="tool-action">Generate guide →</span></button>
+            <button class="communication-tool" type="button" data-comm-type="followup"><span class="communication-tool-icon">◷</span><strong>Follow-up message</strong><small>Draft a polite follow-up for this application.</small><span class="tool-action">Generate message →</span></button>
+          </div>
+          <div class="communication-output-wrap">
+            <div class="panel-heading"><div><h3 id="commOutputTitle">Generated draft</h3><p>Edit the text before copying or opening a message draft.</p></div></div>
+            <label class="full-label">Draft (editable)<textarea id="commOutput" rows="12" placeholder="Choose one of the tools above to generate a draft."></textarea></label>
+            <div class="form-footer"><div class="feature-action-left"><button class="secondary-button" type="button" id="copyComm">Copy text</button><button class="secondary-button" type="button" id="openCommEmail" hidden>Open email draft</button><button class="secondary-button" type="button" id="openCommWhatsApp" hidden>Open WhatsApp draft</button></div></div>
+            <div id="commStatus" class="ai-status" role="status" aria-live="polite">Select an application and a tool to begin.</div>
+          </div>
+        </section>
+      </section>
+
       <section class="view" id="view-cv-library">
         
         <section class="panel"><div class="panel-heading"><div><h3>Saved CV versions</h3><p>Original files are preserved in the cv-library folder.</p></div></div><div id="cvLibraryList" class="cv-library-list"></div><div class="cv-upload-area"><label>Upload an updated CV (PDF or DOCX)<input id="newCvFile" type="file" accept=".pdf,.docx,.doc"></label><label>Work category<select id="newCvCategory"><option value="fnb">Food & Beverage / Hospitality</option><option value="admin">Customer Service / Administration</option><option value="general">General / Digital / Creative</option><option value="other">Other</option></select></label><label>Language<select id="newCvLanguage"><option value="en">English</option><option value="id">Indonesian</option></select></label><button class="primary-button" id="saveNewCv" type="button">Save CV to browser</button><p class="field-hint">Uploaded CVs are stored in this browser. Keep a separate backup of important files.</p></div></section>
@@ -211,10 +246,10 @@
                 <button class="primary-button" id="syncNow" type="button" disabled>Sync now</button>
                 <button class="secondary-button" id="pullCloud" type="button" disabled>Restore from cloud</button>
               </div>
-              <small class="field-hint">First-time setup: create a Supabase project, run the SQL file included with JobPilot v0.7, then save your project URL and publishable key. On first sync, local and cloud application records are merged by ID; newer edits win. Keep a separate JSON backup before using sync.</small>
+              <small class="field-hint">First-time setup: create a Supabase project, run the SQL file included with JobPilot v0.8, then save your project URL and publishable key. On first sync, local and cloud application records are merged by ID; newer edits win. Keep a separate JSON backup before using sync.</small>
             </div>
           </div>
-          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.7 · Personal application workspace</p></div><span class="pill status-saved">v0.7</span></div>
+          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.8 · Personal application workspace</p></div><span class="pill status-saved">v0.8</span></div>
           <div class="settings-row"><div class="settings-symbol">▤</div><div class="settings-copy"><strong>Storage</strong><p>Application records are stored locally first. Connect Supabase in Settings to sync application records and uploaded CV-library data across devices.</p></div></div>
           <div class="settings-row"><div class="settings-symbol">✦</div><div class="settings-copy"><strong>Personal AI connection</strong><p>Direct browser requests may be blocked by provider CORS rules. API keys in browser storage are not encrypted; do not share this profile with keys saved.</p></div><span class="pill pill-muted">Personal use</span></div>
           <div class="settings-row"><div class="settings-symbol">⇩</div><div class="settings-copy"><strong>Export your data</strong><p>Download your application records as a JSON backup.</p></div><button class="secondary-button" id="exportData">Export JSON</button></div>
@@ -222,7 +257,7 @@
         </section>
       </section>
 
-      <footer class="footer"><span>JobPilot <b>v0.7</b></span><span>Built for your next opportunity.</span></footer>
+      <footer class="footer"><span>JobPilot <b>v0.8</b></span><span>Built for your next opportunity.</span></footer>
     </main>
   </div>
 

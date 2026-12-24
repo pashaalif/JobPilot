@@ -1,4 +1,4 @@
-JOBPILOT v0.7 — PERSONAL JOB APPLICATION WORKSPACE
+JOBPILOT v0.8 — PERSONAL JOB APPLICATION WORKSPACE
 ==================================================
 
 This version preserves the original v0.4 visual design and extends it with
@@ -115,3 +115,20 @@ REVIEW UPDATE NOTES
 - Documents tab now offers document types only.
 - Dashboard JP mark uses icon.svg; application details are editable.
 - Dark mode toggle is available in the top bar.
+
+
+V0.8 REVIEW UPDATES
+-------------------
+- Cover-letter exports use a restrained blue accent rule and no JobPilot branding.
+  PDF print layout uses compact A4 margins and adaptive text sizing to target one page.
+- Documents are limited to cover letters and tailored CV content. A separate
+  Communication & Preparation page provides email, WhatsApp, interview prep,
+  and follow-up generators.
+- The Follow-ups page's Prepare message action opens the follow-up generator.
+- Applications still in Applied status are changed to No Response after 14 days,
+  checked when the app opens and when the tab becomes active. This runs client-side,
+  so the app must be opened for the check to occur.
+- Add a job is nested in the Dashboard sidebar dropdown; the top-bar shortcut remains.
+- Expanded dark-mode styles cover communication tools, controls, modals, and other
+  surfaces that previously retained light backgrounds.
+- API-key encryption remains deferred.
