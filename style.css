@@ -3,3 +3,31 @@
 @media(max-width:1100px){.main{padding:0 23px}.sidebar{width:220px}.main{margin-left:220px}.stats-grid{gap:10px}.stat-card{padding:14px}.content-grid{grid-template-columns:minmax(0,1fr)}.welcome-orbit{margin-right:0}}
 @media(max-width:700px){.sidebar{width:250px;transform:translateX(-100%);transition:transform .2s;box-shadow:12px 0 40px #10182818}.sidebar.open{transform:translateX(0)}.main{margin-left:0;padding:0 15px}.topbar{min-height:80px;justify-content:flex-start;gap:11px}.mobile-menu{display:block;flex-shrink:0}.topbar>div{flex:1}.topbar h1{font-size:22px}.top-add{padding:10px 11px}.top-add span{display:none}.welcome{padding:23px 20px;min-height:205px}.welcome h2{font-size:25px}.welcome-copy{max-width:270px;font-size:11px}.welcome-orbit{position:absolute;right:-78px;bottom:-42px;opacity:.35;transform:scale(.8)}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.stat-card{padding:13px}.stat-icon{margin-bottom:10px}.stat-card strong{font-size:25px}.stat-card small{font-size:9px}.content-grid{gap:12px}.panel{padding:15px}.toolbar{flex-wrap:wrap}.search-box{flex-basis:100%}.toolbar select{flex:1}.toolbar>.primary-button{flex:0 0 auto}.form-grid{grid-template-columns:1fr;gap:14px}.job-form{padding:16px}.form-intro h2{font-size:23px}.settings-row{align-items:flex-start;flex-wrap:wrap}.settings-copy{flex-basis:calc(100% - 60px)}.settings-row>.secondary-button,.settings-row>.danger-button{margin-left:50px}.footer{font-size:9px}.desktop-break{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+
+/* JobPilot v0.2 — AI poster scanner */
+.poster-panel{max-width:900px;margin-bottom:16px;padding:20px}
+.poster-dropzone{border:1.5px dashed #cbd3e3;border-radius:14px;background:#fafbff;min-height:180px;display:grid;place-items:center;text-align:center;padding:20px;cursor:pointer;outline:none;transition:border-color .15s,background .15s}
+.poster-dropzone:hover,.poster-dropzone:focus,.poster-dropzone.dragging{border-color:#657ef0;background:#f1f4ff}
+.poster-empty{display:grid;justify-items:center;gap:8px;color:#68758c}
+.upload-symbol{width:42px;height:42px;border-radius:13px;background:#e9eeff;color:#4263eb;display:grid;place-items:center;font-size:24px;font-weight:700}
+.poster-empty strong{font-size:12px;color:#34415a}
+.poster-empty span{font-size:11px;line-height:1.5}
+.poster-empty small{font-size:10px;color:#a0a8b7}
+.poster-preview{max-width:100%;max-height:380px;object-fit:contain;border-radius:8px}
+.poster-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.poster-actions .primary-button{margin-left:auto}
+.primary-button:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.ai-status{margin-top:11px;border-radius:9px;background:#f4f6fb;color:#748096;padding:10px 12px;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+.ai-status.success{background:#eaf8f1;color:#237b59}
+.ai-status.error{background:#fff0f0;color:#b43d48}
+.ai-status.info{background:#f4f6fb;color:#748096}
+.extraction-review{margin-top:12px;border:1px solid #e5eaff;background:#f7f8ff;border-radius:10px;padding:12px}
+.extraction-review strong{font-size:11px;color:#344578}
+.extraction-review p{font-size:11px;line-height:1.55;color:#667394;margin:7px 0 0;overflow-wrap:anywhere}
+.endpoint-settings{align-items:flex-start;flex-wrap:wrap}
+.endpoint-form{flex-basis:100%;padding-left:50px;display:grid;gap:8px}
+.endpoint-form input{width:100%;min-width:0;border:1px solid #e3e7ef;border-radius:9px;padding:11px 12px;font-size:12px;outline:none}
+.endpoint-form input:focus{border-color:#8497f4;box-shadow:0 0 0 3px #4263eb12}
+.endpoint-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+@media(max-width:700px){.poster-panel{padding:15px}.poster-dropzone{min-height:160px;padding:15px}.poster-preview{max-height:300px}.poster-actions .primary-button{margin-left:0;flex:1}.endpoint-form{padding-left:0}.endpoint-actions .secondary-button{margin-left:0}}
