@@ -1,4 +1,4 @@
-JOBPILOT v0.8 — PERSONAL JOB APPLICATION WORKSPACE
+JOBPILOT v0.9 — PERSONAL JOB APPLICATION WORKSPACE
 ==================================================
 
 This version preserves the original v0.4 visual design and extends it with
@@ -132,3 +132,11 @@ V0.8 REVIEW UPDATES
 - Expanded dark-mode styles cover communication tools, controls, modals, and other
   surfaces that previously retained light backgrounds.
 - API-key encryption remains deferred.
+
+
+V0.9 STORAGE NOTES
+- local-db.js creates a separate IndexedDB database named jobpilot-local-db and mirrors browser records into it. It attempts to restore missing localStorage cache entries from IndexedDB at startup. Existing localStorage data is migrated before it is considered complete.
+- This is local browser redundancy, not a physical/off-device backup. Browser profile deletion can still remove IndexedDB. Use Settings > Export data for a portable JSON backup. Supabase remains optional and must be configured by the user for cross-device sync.
+- Generated document and communication drafts are stored with their application records, including prior text versions. Supabase sync payload includes application records, so generated content follows those records.
+- Offline edits are stored locally and can be synced later using Sync now. Concurrent cross-device editing is resolved by the existing latest-updated-record merge; it is not a full field-level conflict-resolution system. Review important drafts after syncing.
+- Automated live Supabase, browser printing, and external AI API tests were not performed as part of this package build.

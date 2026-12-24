@@ -67,9 +67,10 @@
 
   function navigate(view) {
     if (!views.includes(view)) return;
+    if (view === "followups") { view = "applications"; const f = $("#statusFilter"); if (f) f.value = "followups"; }
     $$(".view").forEach(section => section.classList.toggle("active", section.id === `view-${view}`));
     $$(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === view));
-    const titles = { dashboard: "Dashboard", applications: "Applications", capture: "Add a job", documents: "Documents", communications: "Communication & Preparation", "cv-library": "CV library", followups: "Follow-ups", settings: "Settings" };
+    const titles = { dashboard: "Dashboard", applications: "Applications", capture: "Add a job", documents: "Documents", communications: "Communication & Preparation", "cv-library": "CV library", followups: "Applications", settings: "Settings" };
     $("#pageTitle").textContent = titles[view];
     $("#sidebar").classList.remove("open");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -176,7 +177,7 @@
     const query = ($("#searchInput").value || "").trim().toLowerCase();
     const status = $("#statusFilter").value;
     const filtered = [...applications]
-      .filter(job => status === "all" || job.status === status)
+      .filter(job => status === "all" || (status === "followups" ? (Math.floor((Date.now()-new Date(job.followUpDate || job.appliedAt || job.createdAt || Date.now()).getTime())/86400000)>=7 && ["Applied","Interview"].includes(job.status)) : job.status === status))
       .filter(job => [job.company, job.role, job.location, job.description].some(value => String(value || "").toLowerCase().includes(query)))
       .sort((a, b) => (b.updatedAt || b.createdAt || "").localeCompare(a.updatedAt || a.createdAt || ""));
     $("#resultCount").textContent = `${filtered.length} ${filtered.length === 1 ? "opportunity" : "opportunities"}`;
@@ -279,9 +280,10 @@
   function exportData() {
     const backup = {
       app: "JobPilot",
-      version: "0.8",
+      version: "0.9",
       exportedAt: new Date().toISOString(),
-      applications
+      applications,
+      extra: (()=>{try{return JSON.parse(localStorage.getItem("jobpilot.v06.extra")||"{\"uploaded\":[]}")}catch{return {uploaded:[]}}})()
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -785,6 +787,7 @@
 
   function bindEvents() {
     $$(".nav-item").forEach(button => button.addEventListener("click", () => navigate(button.dataset.view)));
+    $$(".nav-subitem[data-view]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.view); const menu=$("#dashboardSubmenu"), toggle=$("#dashboardMenuToggle"); if(menu)menu.hidden=true; if(toggle)toggle.setAttribute("aria-expanded","false"); }));
     const dashboardMenuToggle = $("#dashboardMenuToggle");
     if (dashboardMenuToggle) dashboardMenuToggle.addEventListener("click", () => {
       const menu = $("#dashboardSubmenu");
@@ -862,7 +865,8 @@
     }
   }
 
-  function initialize() {
+  async function initialize() {
+    try { await window.JobPilotLocalDB?.ready; applications = loadApplications(); } catch (error) { console.warn("Continuing with browser storage", error); }
     const now = new Date();
     $("#todayLabel").textContent = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }).toUpperCase();
     bindEvents();
@@ -876,7 +880,6 @@
     const updateThemeButton = () => { const dark = document.documentElement.dataset.theme === "dark"; themeButton.textContent = dark ? "☀" : "☾"; themeButton.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode"); themeButton.title = dark ? "Switch to light mode" : "Switch to dark mode"; };
     themeButton.addEventListener("click", () => { const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = next; localStorage.setItem("jobpilot.theme", next); updateThemeButton(); });
     updateThemeButton();
-    bindEvents();
     renderAll();
   }
 

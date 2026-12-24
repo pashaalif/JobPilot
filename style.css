@@ -119,3 +119,7 @@ html[data-theme="dark"] .top-add{box-shadow:none}
 html[data-theme="dark"] .app-row,html[data-theme="dark"] .followup-item{border-color:var(--line)}
 html[data-theme="dark"] .search-box input,html[data-theme="dark"] .filter-select{background:#111925;color:var(--ink);border-color:#354056}
 html[data-theme="dark"] .status-pill{filter:saturate(.8) brightness(.9)}
+
+/* v0.9 local database status and improved cover export preview */
+#localDbStatus{display:block;color:var(--muted);font-size:10px;line-height:1.4;margin-bottom:5px}
+html[data-theme="dark"] #localDbStatus{color:#a5b0c4}

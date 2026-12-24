@@ -74,7 +74,23 @@
     for (const item of [...(Array.isArray(localItems) ? localItems : []), ...(Array.isArray(cloudItems) ? cloudItems : [])]) {
       if (!item || !item.id) continue;
       const prior = byId.get(item.id);
-      if (!prior || String(item.updatedAt || item.createdAt || "") >= String(prior.updatedAt || prior.createdAt || "")) byId.set(item.id, item);
+      if (!prior) { byId.set(item.id, item); continue; }
+      const winner = String(item.updatedAt || item.createdAt || "") >= String(prior.updatedAt || prior.createdAt || "") ? item : prior;
+      const loser = winner === item ? prior : item;
+      const merged = { ...loser, ...winner, generatedContent: { ...(loser.generatedContent || {}), ...(winner.generatedContent || {}) } };
+      const types = new Set([...Object.keys(prior.generatedContent || {}), ...Object.keys(item.generatedContent || {})]);
+      for (const type of types) {
+        const a = prior.generatedContent?.[type], b = item.generatedContent?.[type];
+        if (!a) { merged.generatedContent[type] = b; continue; }
+        if (!b) { merged.generatedContent[type] = a; continue; }
+        const chosen = String(b.savedAt || "") >= String(a.savedAt || "") ? b : a;
+        const other = chosen === b ? a : b;
+        const versions = [...(Array.isArray(a.versions) ? a.versions : []), ...(Array.isArray(b.versions) ? b.versions : [])];
+        if (other.text && other.text !== chosen.text) versions.push({ text: other.text, savedAt: other.savedAt || new Date().toISOString(), conflictCopy: true });
+        const seen = new Set();
+        merged.generatedContent[type] = { ...chosen, versions: versions.filter(v => { const key = String(v.savedAt || "") + "|" + String(v.text || ""); if (seen.has(key)) return false; seen.add(key); return true; }) };
+      }
+      byId.set(item.id, merged);
     }
     return [...byId.values()].sort((a, b) => String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || "")));
   }
@@ -299,6 +315,8 @@
       if (confirmed) await syncNow({ replace: true });
     });
     window.addEventListener("jobpilot:local-data-changed", scheduleSync);
+    window.addEventListener("online", () => { if (currentUser && !syncing) syncNow(); else status("Online. Local edits are ready to sync when signed in.", ""); });
+    window.addEventListener("offline", () => status("Offline. Edits remain saved locally and can sync when connection returns.", "working"));
     window.addEventListener("storage", (event) => {
       if ([APP_KEY, EXTRA_KEY].includes(event.key)) scheduleSync();
     });
