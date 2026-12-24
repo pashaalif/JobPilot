@@ -259,21 +259,27 @@
     try {
       const value = JSON.parse(localStorage.getItem(AI_SETTINGS_KEY) || "{}");
       return {
-        model: typeof value.model === "string" && value.model.trim()
-          ? value.model.trim()
-          : "gemini-2.5-flash-lite",
+        provider: value.provider === "openai" ? "openai" : "gemini",
+        baseUrl: typeof value.baseUrl === "string" ? value.baseUrl : "https://openrouter.ai/api/v1",
+        model: typeof value.model === "string" && value.model.trim() ? value.model.trim() : "gemini-2.5-flash-lite",
         activeKeyId: value.activeKeyId || "",
         keys: Array.isArray(value.keys) ? value.keys : []
       };
     } catch {
-      return { model: "gemini-2.5-flash-lite", activeKeyId: "", keys: [] };
+      return { provider: "gemini", baseUrl: "https://openrouter.ai/api/v1", model: "gemini-2.5-flash-lite", activeKeyId: "", keys: [] };
     }
   }
 
   function saveAISettings(silent = false) {
+    const provider = $("#aiProvider") ? $("#aiProvider").value : "gemini";
+    const baseUrl = (($("#aiBaseUrl") && $("#aiBaseUrl").value) || "https://openrouter.ai/api/v1").trim().replace(/\/+$/, "");
     const model = ($("#aiModel").value || "").trim();
     if (!model) {
-      $("#aiSettingsStatus").textContent = "Enter a Gemini model ID.";
+      $("#aiSettingsStatus").textContent = "Enter a model ID.";
+      return false;
+    }
+    if (provider === "openai" && !/^https?:\/\//i.test(baseUrl)) {
+      $("#aiSettingsStatus").textContent = "Enter a valid API base URL.";
       return false;
     }
 
@@ -287,7 +293,7 @@
 
     if (keys.length && !keys.some(item => item.active)) keys[0].active = true;
     const active = keys.find(item => item.active);
-    const settings = { model, keys, activeKeyId: active ? active.id : "" };
+    const settings = { provider, baseUrl, model, keys, activeKeyId: active ? active.id : "" };
 
     try {
       localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(settings));
@@ -425,38 +431,43 @@
   }
 
   async function testGemini() {
-    const saved = saveAISettings(true);
-    if (!saved) return;
+    if (!saveAISettings(true)) return;
     const settings = getAISettings();
     const key = settings.keys.find(item => item.id === settings.activeKeyId) || settings.keys[0];
     if (!key) {
       $("#aiSettingsStatus").textContent = "Add and save at least one API key first.";
       return;
     }
-    $("#aiSettingsStatus").textContent = "Testing Gemini connection…";
+    $("#aiSettingsStatus").textContent = "Testing connection…";
     try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`,
-        {
+      let response;
+      if (settings.provider === "openai") {
+        const root = settings.baseUrl.replace(/\/+$/, "");
+        response = await fetch(`${root}/chat/completions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key.key}` },
+          body: JSON.stringify({ model: settings.model, messages: [{ role: "user", content: 'Reply only "OK".' }], max_tokens: 8 })
+        });
+      } else {
+        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`, {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": key.key },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: 'Reply with only the word "OK".' }] }],
-            generationConfig: { maxOutputTokens: 8 }
-          })
-        }
-      );
+          body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply only "OK".' }] }], generationConfig: { maxOutputTokens: 8 } })
+        });
+      }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload?.error?.message || `HTTP ${response.status}`);
-      $("#aiSettingsStatus").textContent = `Connection successful using ${settings.model}.`;
-      showToast("Gemini connection successful.");
+      $("#aiSettingsStatus").textContent = `Connection successful with ${settings.model}.`;
+      showToast("AI connection successful.");
     } catch (error) {
-      $("#aiSettingsStatus").textContent = `Connection test failed: ${error.message}`;
+      $("#aiSettingsStatus").textContent = `Connection failed: ${error.message}. If the error mentions CORS, this provider needs a proxy/backend.`;
     }
   }
 
   function loadAISettingsUI() {
     const settings = getAISettings();
+    if ($("#aiProvider")) $("#aiProvider").value = settings.provider || "gemini";
+    if ($("#aiBaseUrl")) $("#aiBaseUrl").value = settings.baseUrl || "https://openrouter.ai/api/v1";
     $("#aiModel").value = settings.model;
     renderKeyCards(settings.keys);
     $("#aiSettingsStatus").textContent = settings.keys.length
@@ -465,6 +476,185 @@
     setAIStatus(settings.keys.length
       ? `Gemini configured with ${settings.keys.length} saved key${settings.keys.length === 1 ? "" : "s"}.`
       : "Add a Gemini API key in Settings before using extraction.", "info");
+  }
+
+
+  function setAIStatus(message, kind = "info") {
+    const status = $("#aiStatus");
+    if (!status) return;
+    status.textContent = message;
+    status.className = `ai-status ${kind}`;
+  }
+
+  function updatePosterUI() {
+    const hasImage = Boolean(selectedPosterDataUrl);
+    $("#posterEmpty").hidden = hasImage;
+    $("#posterPreview").hidden = !hasImage;
+    $("#posterPreview").src = hasImage ? selectedPosterDataUrl : "";
+    $("#removePoster").hidden = !hasImage;
+    $("#extractPoster").disabled = !hasImage;
+    $("#posterDropzone").classList.toggle("has-image", hasImage);
+  }
+
+  function clearPoster(showMessage = true) {
+    selectedPosterDataUrl = "";
+    $("#posterFile").value = "";
+    updatePosterUI();
+    if (showMessage) setAIStatus("Poster image removed.", "info");
+  }
+
+  function loadPosterFile(file) {
+    if (!file) return;
+    if (!file.type || !file.type.startsWith("image/")) {
+      setAIStatus("That file is not recognized as an image. Try JPG, PNG, or WEBP.", "error");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setAIStatus("Image is too large. Choose an image under 8 MB.", "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      selectedPosterDataUrl = String(reader.result || "");
+      updatePosterUI();
+      setAIStatus("Image loaded. Tap Extract with AI to read the poster.", "success");
+    };
+    reader.onerror = () => setAIStatus("Could not read that image. Try choosing it again.", "error");
+    reader.readAsDataURL(file);
+  }
+
+  async function extractPoster() {
+    if (!selectedPosterDataUrl) {
+      setAIStatus("Choose or paste a poster image first.", "error");
+      return;
+    }
+    const settings = getAISettings();
+    if (!settings.keys.some(item => item && item.key && item.key.trim())) {
+      setAIStatus("Add and save an API key in Settings first.", "error");
+      return;
+    }
+    const button = $("#extractPoster");
+    button.disabled = true;
+    button.textContent = "Extracting…";
+    setAIStatus("Sending poster to the selected AI provider…", "info");
+    $("#extractionReview").hidden = true;
+    try {
+      const data = await callAIWithKeys(settings, selectedPosterDataUrl);
+      const form = $("#jobForm");
+      const map = {
+        company: "company", role: "role", location: "location", email: "email",
+        whatsapp: "whatsapp", deadline: "deadline", source: "source",
+        description: "description", nextAction: "nextAction"
+      };
+      Object.entries(map).forEach(([key, name]) => {
+        const field = form.elements.namedItem(name);
+        if (field && data[key] !== undefined && data[key] !== null) {
+          field.value = Array.isArray(data[key]) ? data[key].join("\\n") : String(data[key]);
+        }
+      });
+      if (form.elements.requirements && data.requirements !== undefined) {
+        form.elements.requirements.value = Array.isArray(data.requirements) ? data.requirements.join("\\n") : String(data.requirements || "");
+      }
+      if (form.elements.applicationInstructions && data.applicationInstructions !== undefined) {
+        form.elements.applicationInstructions.value = Array.isArray(data.applicationInstructions) ? data.applicationInstructions.join("\\n") : String(data.applicationInstructions || "");
+      }
+      $("#extractionNotes").textContent = data.notes || "Review the extracted fields before saving.";
+      $("#extractionMissing").textContent = Array.isArray(data.missingFields) && data.missingFields.length
+        ? `Missing or unclear: ${data.missingFields.join(", ")}`
+        : "";
+      $("#extractionReview").hidden = false;
+      setAIStatus("Extraction complete. Review the fields before saving.", "success");
+    } catch (error) {
+      setAIStatus(`Extraction failed: ${error.message}`, "error");
+    } finally {
+      button.disabled = !selectedPosterDataUrl;
+      button.textContent = "✦ Extract with AI";
+    }
+  }
+
+  function parseAIJSON(text) {
+    const cleaned = String(text || "").trim()
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/, "");
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start < 0 || end < start) throw new Error("AI response was not valid JSON. Try another model.");
+    try { return JSON.parse(cleaned.slice(start, end + 1)); }
+    catch { throw new Error("AI returned malformed JSON. Try another model."); }
+  }
+
+  async function callAIWithKeys(settings, dataUrl) {
+    const configured = settings.keys.filter(item => item && item.key && item.key.trim());
+    const activeIndex = Math.max(0, configured.findIndex(item => item.id === settings.activeKeyId || item.active));
+    const ordered = configured.slice(activeIndex).concat(configured.slice(0, activeIndex));
+    const imageMatch = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([\s\S]+)$/i);
+    if (!imageMatch) throw new Error("Unsupported image format. Try JPG, PNG, or WEBP.");
+    const mimeType = imageMatch[1].toLowerCase() === "image/jpg" ? "image/jpeg" : imageMatch[1].toLowerCase();
+    const base64 = imageMatch[2];
+    let lastError = "AI request failed.";
+
+    for (let i = 0; i < ordered.length; i++) {
+      const item = ordered[i];
+      try {
+        let response, payload, text;
+        if (settings.provider === "openai") {
+          const root = (settings.baseUrl || "https://openrouter.ai/api/v1").replace(/\/+$/, "");
+          response = await fetch(`${root}/chat/completions`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${item.key}` },
+            body: JSON.stringify({
+              model: settings.model,
+              temperature: 0.1,
+              max_tokens: 1800,
+              messages: [
+                { role: "system", content: 'Extract job details from the image. Return only JSON with fields company, role, location, email, whatsapp, deadline, source, description, requirements, applicationInstructions, nextAction, notes, missingFields. Use arrays for requirements, applicationInstructions, missingFields. Do not invent details. Use Bahasa Indonesia where appropriate.' },
+                { role: "user", content: [
+                  { type: "text", text: "Extract the job details from this poster." },
+                  { type: "image_url", image_url: { url: dataUrl } }
+                ]}
+              ]
+            })
+          });
+          payload = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            lastError = payload?.error?.message || `API returned HTTP ${response.status}`;
+            if ([401, 403, 429].includes(response.status) && i < ordered.length - 1) continue;
+            throw new Error(lastError);
+          }
+          text = payload?.choices?.[0]?.message?.content;
+          if (Array.isArray(text)) text = text.map(part => part.text || "").join("\\n");
+        } else {
+          response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": item.key },
+            body: JSON.stringify({
+              contents: [{ parts: [
+                { text: 'Extract job details from this poster. Return only JSON with fields company, role, location, email, whatsapp, deadline, source, description, requirements, applicationInstructions, nextAction, notes, missingFields. Use arrays for requirements, applicationInstructions, missingFields. Do not invent details. Use Bahasa Indonesia where appropriate.' },
+                { inlineData: { mimeType, data: base64 } }
+              ]}],
+              generationConfig: { temperature: 0.1, maxOutputTokens: 1800, responseMimeType: "application/json" }
+            })
+          });
+          payload = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            lastError = payload?.error?.message || `Gemini returned HTTP ${response.status}`;
+            if ([401, 403, 429].includes(response.status) && i < ordered.length - 1) continue;
+            throw new Error(lastError);
+          }
+          text = (payload?.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\\n");
+        }
+        const data = parseAIJSON(text);
+        const updated = getAISettings();
+        updated.activeKeyId = item.id;
+        updated.keys = updated.keys.map(key => ({ ...key, active: key.id === item.id }));
+        localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(updated));
+        return data;
+      } catch (error) {
+        lastError = error.message || lastError;
+        if (i === ordered.length - 1) throw new Error(lastError);
+      }
+    }
+    throw new Error(lastError);
   }
 
   function bindPosterEvents() {
@@ -527,6 +717,10 @@
     $("#addApiKey").addEventListener("click", () => addKeyCard());
     $("#saveAISettings").addEventListener("click", () => saveAISettings(false));
     $("#testGemini").addEventListener("click", testGemini);
+    if ($("#aiProvider")) $("#aiProvider").addEventListener("change", () => {
+      if ($("#aiProvider").value === "gemini" && $("#aiModel").value.includes("/")) $("#aiModel").value = "gemini-2.5-flash-lite";
+      if ($("#aiProvider").value === "openai" && !$("#aiModel").value.includes("/")) $("#aiModel").value = "google/gemini-2.0-flash-001";
+    });
     loadAISettingsUI();
     updatePosterUI();
   }

@@ -1,4 +1,4 @@
-JOBPILOT v0.3 — GEMINI PERSONAL TEST BUILD
+JOBPILOT v0.4 — GEMINI PERSONAL TEST BUILD
 ===========================================
 
 This version preserves the v0.2 job tracker and adds direct Google Gemini API
@@ -70,3 +70,12 @@ backup. Clearing browser data may erase records and saved API keys.
 The deployed Cloudflare Worker is not used by this build; you can leave it
 alone for now. Do not paste API keys into the Worker unless you later choose
 to use the proxy architecture.
+
+OPENAI-COMPATIBLE ROUTER
+------------------------
+In Settings, select "OpenAI-compatible router / API". For OpenRouter, set the
+base URL to https://openrouter.ai/api/v1 (do not add /chat/completions).
+Enter the exact model ID from the provider and add its API key. Other routers
+must support the OpenAI-compatible /chat/completions format and image_url input.
+Some providers block direct browser requests with CORS; if so, a backend proxy
+is required for that provider.
