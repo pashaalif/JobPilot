@@ -1,4 +1,4 @@
-JOBPILOT v0.13 — PERSONAL JOB APPLICATION WORKSPACE
+JOBPILOT v0.14 — PERSONAL JOB APPLICATION WORKSPACE
 ==================================================
 
 This version preserves the original v0.4 visual design and extends it with
@@ -186,7 +186,7 @@ V0.13 FIXES AND VALIDATION NOTES
 - Added application-level links between required-document checklist items and supporting-library records.
 - Added edit/remove support for additional-document metadata and clearer workflow errors.
 - Preserved the existing localStorage keys and application record format.
-- See TESTING-v0.13.txt and REVIEW-CHECKLIST-v0.13.txt for validation status and manual test steps.
+- See TESTING-v0.14.txt and REVIEW-CHECKLIST-v0.14.txt for validation status and manual test steps.
 
 IMPORTANT
 ---------

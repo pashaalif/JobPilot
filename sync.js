@@ -66,11 +66,11 @@
       applications: window.JobPilotData?.getApplications?.() || JSON.parse(localStorage.getItem(APP_KEY) || "[]"),
       extra: extra && typeof extra === "object" ? extra : { uploaded: [] },
       schemaVersion: 2,
-      appVersion: "0.12"
+      appVersion: "0.14"
     };
   }
 
-  function mergeApplications(localItems, cloudItems) {
+  function mergeApplications(localItems, cloudItems, deletedIds = {}) {
     const byId = new Map();
     for (const item of [...(Array.isArray(localItems) ? localItems : []), ...(Array.isArray(cloudItems) ? cloudItems : [])]) {
       if (!item || !item.id) continue;
@@ -93,7 +93,11 @@
       }
       byId.set(item.id, merged);
     }
-    return [...byId.values()].sort((a, b) => String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || "")));
+    return [...byId.values()].filter(item => {
+      const deletedAt = deletedIds && deletedIds[item.id];
+      if (!deletedAt) return true;
+      return String(item.updatedAt || item.createdAt || "") > String(deletedAt);
+    }).sort((a, b) => String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || "")));
   }
 
   function mergeExtra(localExtra, cloudExtra) {
@@ -112,22 +116,40 @@
       const prior=docs.get(d.id);
       if (!prior || String(d.updatedAt||"") >= String(prior.updatedAt||"")) docs.set(d.id,d);
     }
+    const deletedIds = { ...(local.deletedIds && typeof local.deletedIds === "object" ? local.deletedIds : {}), ...(cloud.deletedIds && typeof cloud.deletedIds === "object" ? cloud.deletedIds : {}) };
+    for (const [id, timestamp] of Object.entries(local.deletedIds || {})) if (String(timestamp) > String(deletedIds[id] || "")) deletedIds[id] = timestamp;
+    for (const [id, timestamp] of Object.entries(cloud.deletedIds || {})) if (String(timestamp) > String(deletedIds[id] || "")) deletedIds[id] = timestamp;
+    const notDeleted = item => !deletedIds[item.id] || String(item.updatedAt || item.createdAt || "") > String(deletedIds[item.id]);
     // Preserve extension fields and merge both the uploaded CVs and additional documents by stable ID.
-    return { ...local, ...cloud, uploaded: [...map.values()], documents: [...docs.values()] };
+    return { ...local, ...cloud, deletedIds, uploaded: [...map.values()].filter(notDeleted), documents: [...docs.values()].filter(notDeleted) };
   }
 
-  function applyPayload(payload) {
-    // Snapshot the current local payload before any cloud pull/restore can replace it.
+  async function applyPayload(payload) {
+    // Store a fresh pre-apply recovery snapshot in IndexedDB before replacing local records.
+    const backupKey = "jobpilot.v14.preCloudApplyBackup";
     try {
-      const backupKey = "jobpilot.v12.preCloudApplyBackup";
-      if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, JSON.stringify({createdAt:new Date().toISOString(), payload:localPayload()}));
-    } catch (e) { throw new Error("Could not create a local recovery snapshot; cloud data was not applied. Export a backup and free storage space first."); }
+      const snapshot = { createdAt: new Date().toISOString(), payload: localPayload() };
+      if (!window.JobPilotLocalDB?.putRecord) throw new Error("IndexedDB recovery storage is unavailable.");
+      await window.JobPilotLocalDB.putRecord(backupKey, snapshot);
+      // Migrate any old snapshots into IndexedDB before removing their localStorage copies.
+      for (const legacyKey of ["jobpilot.v12.preCloudApplyBackup", "jobpilot.v12.preMigrationBackup"]) {
+        const legacy = localStorage.getItem(legacyKey);
+        if (legacy !== null) {
+          await window.JobPilotLocalDB.putRecord(legacyKey, legacy);
+          Storage.prototype.removeItem.call(localStorage, legacyKey);
+        }
+      }
+    } catch (e) {
+      throw new Error("Could not create an IndexedDB recovery snapshot; cloud data was not applied. Check browser storage and retry.");
+    }
     suppressLocalPush = true;
     try {
-      const apps = Array.isArray(payload?.applications) ? payload.applications : [];
+      const localExtra = (() => { try { return JSON.parse(localStorage.getItem(EXTRA_KEY) || '{"uploaded":[]}'); } catch { return {uploaded:[]}; } })();
+      const incomingExtra = payload?.extra && typeof payload.extra === "object" ? payload.extra : { uploaded: [] };
+      const extra = mergeExtra(localExtra, incomingExtra);
+      const apps = mergeApplications(payload?.applications, [], extra.deletedIds || {});
       window.JobPilotData?.setApplications?.(apps);
       localStorage.setItem(APP_KEY, JSON.stringify(apps));
-      const extra = payload?.extra && typeof payload.extra === "object" ? payload.extra : { uploaded: [] };
       localStorage.setItem(EXTRA_KEY, JSON.stringify(extra));
       window.dispatchEvent(new CustomEvent("jobpilot:cloud-data-applied"));
     } finally {
@@ -145,16 +167,17 @@
     const cloud = data.payload || {};
     if (merge) {
       const local = localPayload();
+      const mergedExtra = mergeExtra(local.extra, cloud.extra);
       const merged = {
-        applications: mergeApplications(local.applications, cloud.applications),
-        extra: mergeExtra(local.extra, cloud.extra),
+        applications: mergeApplications(local.applications, cloud.applications, mergedExtra.deletedIds || {}),
+        extra: mergedExtra,
         schemaVersion: Math.max(Number(local.schemaVersion)||1, Number(cloud.schemaVersion)||1, 2),
-        appVersion: "0.12"
+        appVersion: "0.14"
       };
-      applyPayload(merged);
+      await applyPayload(merged);
       return { exists: true, merged: true, payload: merged, updatedAt: data.updated_at };
     }
-    applyPayload(cloud);
+    await applyPayload(cloud);
     return { exists: true, merged: false, payload: cloud, updatedAt: data.updated_at };
   }
 

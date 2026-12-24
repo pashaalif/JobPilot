@@ -1,0 +1,51 @@
+JobPilot v0.14 — Testing Report
+==============================
+
+Build
+-----
+- Built from the attached JobPilot_v0.13.zip.
+- Output directory: JobPilot_v0.14/
+- Historical v0.13 test/documentation files are retained unchanged.
+- Preserved the nine PDFs in cv-library/, icon.svg, supabase-setup.sql, SUPABASE-SETUP.txt, and existing historical documentation.
+- Existing storage keys and the IndexedDB database name are retained:
+  jobpilot.v02.applications
+  jobpilot.v03.geminiSettings
+  jobpilot.v06.extra
+  jobpilot.v07.supabaseConfig
+  jobpilot-local-db
+
+Automated checks
+----------------
+PASS — node --check on all 8 JavaScript files.
+PASS — tests/static-checks.js (run from project directory).
+PASS — tests/v0.12-migration-checks.js (run from project directory).
+PASS — tests/v0.14-static-checks.js: 13/13 checks passed.
+
+The v0.14 static checks cover:
+- Single event binding for API key/settings/test controls and poster drag/drop handlers.
+- Real newline joins in app.js.
+- ISO timestamp formatting in prettyDate().
+- Single CV type selector in the application detail form.
+- Safe document-generation typeOverride handling.
+- updatedAt on uploaded CV records.
+- Indonesian WhatsApp number normalization.
+- PDF.js worker URL configuration.
+- Shared multi-key AI text helper and key-rotation status handling.
+- Deletion tombstone filtering and IndexedDB recovery snapshot use.
+- Preservation of required storage keys and v0.14 version metadata.
+
+Historical test note
+--------------------
+The preserved tests/v0.13-static-checks.js was also run from the project directory. It fails its old hard-coded assertion that the page title must identify v0.13. This is expected after updating the app title to v0.14; the historical test was intentionally not edited. The new v0.14-specific checks pass.
+
+Not verified in this environment
+--------------------------------
+- Live Gemini/OpenAI requests and API-key rotation against actual provider responses.
+- Supabase sync and conflict/deletion-tombstone behavior against a real configured account.
+- Browser quota exhaustion, interrupted migration, and end-to-end restore with real user data.
+- Visual inspection of poster readability after compression on Android devices.
+- Interactive click-through testing in a real browser.
+
+Release guidance
+----------------
+Static checks are not a substitute for browser testing. Export a fresh JSON backup from the existing installation before first opening v0.14 with real data. Do not consider cloud conflict/recovery behavior fully validated until tested against the user's configured Supabase environment.

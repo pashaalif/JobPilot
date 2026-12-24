@@ -39,10 +39,18 @@
       if (saved && parsed.some(x => x && x.publicId)) {
         try {
           const backupKey = "jobpilot.v12.preMigrationBackup";
-          if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, JSON.stringify({createdAt:new Date().toISOString(), raw:saved}));
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-          localStorage.setItem("jobpilot.v12.nextApplicationNumber", String(seq));
-          localStorage.setItem("jobpilot.v12.migrationVersion", "1");
+          const snapshot = JSON.stringify({createdAt:new Date().toISOString(), raw:saved});
+          if (window.JobPilotLocalDB?.putRecord) {
+            window.JobPilotLocalDB.putRecord(backupKey, snapshot).then(() => {
+              Storage.prototype.removeItem.call(localStorage, backupKey);
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+              localStorage.setItem("jobpilot.v12.nextApplicationNumber", String(seq));
+              localStorage.setItem("jobpilot.v12.migrationVersion", "1");
+            }).catch(migrationError => { dataLoadFailed = true; console.warn("IndexedDB migration snapshot failed; original data was retained.", migrationError); showToast("Migration paused because a recovery snapshot could not be saved. Your original data remains preserved."); });
+          } else {
+            dataLoadFailed = true;
+            console.warn("IndexedDB recovery storage is unavailable; migration persistence was blocked.");
+          }
         } catch (migrationError) { dataLoadFailed = true; console.warn("JobPilot migration snapshot could not be written; original key retained and future writes blocked for safety.", migrationError); }
       }
       return parsed;
@@ -85,7 +93,8 @@
 
   function prettyDate(dateString) {
     if (!dateString) return "Not dated";
-    const date = new Date(`${dateString}T12:00:00`);
+    const normalized = String(dateString).includes("T") ? String(dateString) : `${dateString}T12:00:00`;
+    const date = new Date(normalized);
     if (Number.isNaN(date.getTime())) return "Not dated";
     return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   }
@@ -105,7 +114,7 @@
     const toolView = view.startsWith("tool-");
     $$(".nav-item").forEach(button => {
       const own = button.dataset.view === view;
-      const parent = (view === "capture" && button.dataset.view === "dashboard") || (view === "cv-library" && button.dataset.view === "documents") || (toolView && button.dataset.view === "communications");
+      const parent = (view === "capture" && button.dataset.view === "dashboard") || ((view === "cv-library" || view === "additional-documents") && button.dataset.view === "documents") || (toolView && button.dataset.view === "communications");
       button.classList.toggle("active", own || parent);
       button.setAttribute("aria-current", own ? "page" : "false");
     });
@@ -187,8 +196,7 @@
       ${input('source','Source',job.source)}${input('deadline','Application deadline',job.deadline,'date')}${input('email','Recruiter email',job.email,'email')}${input('whatsapp','WhatsApp contact',job.whatsapp)}
       ${input('recruiterName','Recruiter name',job.recruiterName)}${input('interviewDate','Interview date & time',job.interviewDate,'datetime-local')}${input('followUpDate','Follow-up date',job.followUpDate,'date')}${input('nextAction','Next action',job.nextAction)}
       <label class="detail-edit-field full"><span>CV type</span><select name="cvType"><option value="general" ${job.cvType==='general'?'selected':''}>General / Digital / Creative</option><option value="fnb" ${job.cvType==='fnb'?'selected':''}>Food &amp; Beverage / Hospitality</option><option value="admin" ${job.cvType==='admin'?'selected':''}>Customer Service / Administration</option></select></label>${input('conversationNotes','Recruiter conversation notes',job.conversationNotes,'textarea',true)}${input('requirements','Requirements',job.requirements,'textarea',true)}${input('applicationInstructions','Application instructions',job.applicationInstructions,'textarea',true)}${input('description','Job description',job.description,'textarea',true)}
-      <label class="detail-edit-field full"><span>CV type</span><select name="cvType"><option value="general" ${job.cvType==='general'?'selected':''}>General / Digital / Creative</option><option value="fnb" ${job.cvType==='fnb'?'selected':''}>Food &amp; Beverage / Hospitality</option><option value="admin" ${job.cvType==='admin'?'selected':''}>Customer Service / Administration</option></select></label>
-    </form><section class="activity-history"><h3>Saved job poster</h3>${job.posterDataUrl?`<img src="${job.posterDataUrl}" alt="Saved job poster" style="max-width:100%;max-height:420px;object-fit:contain"><p><a href="${job.posterDataUrl}" download="${escapeHTML((job.publicId||'job')+'-poster.png')}">Open / download poster</a></p>`:'<p>No poster attached.</p>'}<label class="detail-edit-field"><span>Replace poster image (max 1.3 MB)</span><input type="file" id="replaceJobPoster" accept="image/*"></label></section><section class="activity-history"><h3>Required documents · review checklist</h3>${renderRequiredDocumentsHTML(job)}</section><section class="activity-history"><h3>Activity history</h3>${(Array.isArray(job.timeline)?job.timeline:[]).slice().reverse().map(item=>`<p><strong>${escapeHTML(item.type||'Update')}</strong> · ${escapeHTML(new Date(item.at||Date.now()).toLocaleString())}${item.from?` · ${escapeHTML(item.from)} → ${escapeHTML(item.to||'')}`:''}</p>`).join('')||'<p>No activity recorded yet.</p>'}</section>`;
+    </form><section class="activity-history"><h3>Saved job poster</h3>${job.posterDataUrl?`<img src="${job.posterDataUrl}" alt="Saved job poster" style="max-width:100%;max-height:420px;object-fit:contain"><p><a href="${job.posterDataUrl}" download="${escapeHTML((job.publicId||'job')+'-poster.png')}">Open / download poster</a></p>`:'<p>No poster attached.</p>'}<label class="detail-edit-field"><span>Replace poster image (max 1.3 MB)</span><input type="file" id="replaceJobPoster" accept="image/*"></label></section><section class="activity-history"><h3>Required documents · review checklist</h3>${renderRequiredDocumentsHTML(job)}<div class="inline-add-required"><label class="detail-edit-field"><span>Custom required document</span><input id="customRequiredDocumentName" type="text" placeholder="e.g. Surat Keterangan Sehat, NPWP, Paklaring" maxlength="120"></label><button type="button" class="secondary-button" id="addRequiredDocument">+ Add required document</button></div></section><section class="activity-history"><h3>Activity history</h3>${(Array.isArray(job.timeline)?job.timeline:[]).slice().reverse().map(item=>`<p><strong>${escapeHTML(item.type||'Update')}</strong> · ${escapeHTML(new Date(item.at||Date.now()).toLocaleString())}${item.from?` · ${escapeHTML(item.from)} → ${escapeHTML(item.to||'')}`:''}</p>`).join('')||'<p>No activity recorded yet.</p>'}</section>`;
     // datetime-local inputs require a local YYYY-MM-DDTHH:mm value.
     const dt = body.querySelector('[name="interviewDate"]');
     if (dt && job.interviewDate) { const d = new Date(job.interviewDate); if (!Number.isNaN(d.getTime())) dt.value = new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); }
@@ -209,12 +217,30 @@
         renderAll(); showToast("Job poster replaced and saved."); showApplicationDetails(id);
       } catch (error) { console.error(error); showToast("Could not read the poster image. The previous attachment remains unchanged."); }
     });
+    $("#addRequiredDocument")?.addEventListener("click", () => {
+      const field = $("#customRequiredDocumentName");
+      const name = String(field?.value || "").trim();
+      if (!name) { showToast("Enter the name of the required document first."); field?.focus(); return; }
+      const current = applications.find(item => item.id === id);
+      if (!current) { showToast("This application could not be found. Close and reopen its details."); return; }
+      const docs = Array.isArray(current.requiredDocuments) ? current.requiredDocuments : [];
+      if (docs.some(raw => String(typeof raw === "string" ? raw : raw?.name || "").trim().toLowerCase() === name.toLowerCase())) { showToast("That required document is already listed."); return; }
+      const updated = {...current, requiredDocuments:[...docs,{name,status:"Needs review",source:"Manually added",confirmed:true,createdAt:new Date().toISOString()}],updatedAt:new Date().toISOString()};
+      applications = applications.map(item=>item.id===id?updated:item);
+      if (!persist()) return;
+      showApplicationDetails(id);
+      showToast("Required document added to this application.");
+    });
     $("#detailSave").onclick = () => {
       const form = $("#detailEditForm"); if (!form.reportValidity()) return;
       const data = new FormData(form); const updated = {...job};
       const previousStatus = job.status || "Saved";
       for (const [key,value] of data.entries()) { if (!key.startsWith("requiredDocStatus") && !key.startsWith("requiredDocLink")) updated[key] = String(value).trim(); }
       updated.requiredDocuments = (Array.isArray(job.requiredDocuments)?job.requiredDocuments:[]).map((raw,i)=>{ const doc = typeof raw === "string" ? {name:raw,status:"Needs review",confirmed:false} : {...raw}; const linkedDocumentId=String(body.querySelector(`[name="requiredDocLink${i}"]`)?.value || data.get(`requiredDocLink${i}`) || ""); let library={documents:[]}; try{const parsed=JSON.parse(localStorage.getItem("jobpilot.v06.extra")||"{}");library.documents=Array.isArray(parsed.documents)?parsed.documents:[]}catch{} const linked=library.documents.find(item=>item.id===linkedDocumentId); let status=String(body.querySelector(`[name="requiredDocStatus${i}"]`)?.value || data.get(`requiredDocStatus${i}`) || doc.status || "Needs review"); if(linked){doc.linkedDocumentId=linked.id;doc.linkedDocumentName=linked.name;doc.linkedDocumentExpiry=linked.expiryDate||"";if(linked.expiryDate&&linked.expiryDate<new Date().toISOString().slice(0,10))status="Expired";else if(status==="Needs review"||status==="Missing")status="Available";}else{delete doc.linkedDocumentId;delete doc.linkedDocumentName;delete doc.linkedDocumentExpiry;} return {...doc,status}; });
+      const detected = extractRequiredDocuments([updated.applicationInstructions || "", updated.requirements || ""].join("\n"));
+      const existingDocs = Array.isArray(updated.requiredDocuments) ? updated.requiredDocuments : [];
+      const knownDocNames = new Set(existingDocs.map(raw => String(typeof raw === "string" ? raw : raw?.name || "").trim().toLowerCase()));
+      updated.requiredDocuments = [...existingDocs, ...detected.filter(doc => !knownDocNames.has(doc.name.trim().toLowerCase()))];
       const now = new Date().toISOString();
       updated.timeline = Array.isArray(updated.timeline) ? updated.timeline : [];
       if (updated.status !== previousStatus) updated.timeline.push({at:now,type:"status",from:previousStatus,to:updated.status});
@@ -400,6 +426,16 @@
     }
   }
 
+  function updateDeletedId(id, deletedAt = new Date().toISOString()) {
+    try {
+      const extra = JSON.parse(localStorage.getItem("jobpilot.v06.extra") || '{"uploaded":[],"documents":[]}');
+      extra.deletedIds = extra.deletedIds && typeof extra.deletedIds === "object" ? extra.deletedIds : {};
+      if (deletedAt) extra.deletedIds[id] = deletedAt; else delete extra.deletedIds[id];
+      localStorage.setItem("jobpilot.v06.extra", JSON.stringify(extra));
+      window.dispatchEvent(new CustomEvent("jobpilot:local-data-changed", {detail:{source:"extra"}}));
+    } catch (error) { console.warn("Could not persist deletion tombstone", error); showToast("The item was removed locally, but its deletion marker could not be saved. Sync may restore it."); }
+  }
+
   function deleteJob(id) {
     const job = applications.find(item => item.id === id);
     if (!job) return;
@@ -408,16 +444,17 @@
     const deletedJob = applications[deletedIndex];
     applications = applications.filter(item => item.id !== id);
     if (persist()) {
+      updateDeletedId(id);
       renderAll();
       const toast = $("#toast"); toast.innerHTML = 'Application deleted. <button type="button" id="undoDelete" class="undo-delete">Undo</button>'; toast.classList.add("show");
-      $("#undoDelete")?.addEventListener("click",()=>{applications.splice(Math.min(deletedIndex,applications.length),0,deletedJob);persist();renderAll();toast.classList.remove("show");showToast("Application restored.");});
+      $("#undoDelete")?.addEventListener("click",()=>{updateDeletedId(id, null);deletedJob.updatedAt=new Date().toISOString();applications.splice(Math.min(deletedIndex,applications.length),0,deletedJob);persist();renderAll();toast.classList.remove("show");showToast("Application restored.");});
     }
   }
 
   function exportData() {
     const backup = {
       app: "JobPilot",
-      version: "0.11",
+      version: "0.14",
       exportedAt: new Date().toISOString(),
       applications,
       indexedDBRecords: null,
@@ -431,17 +468,6 @@
       document.body.appendChild(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
       showToast("JSON backup exported, including local database records where available.");
     }).catch(()=>showToast("Could not export the local database records."));
-    return;
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `jobpilot-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    showToast("Your JSON backup is ready.");
   }
 
   function clearData() {
@@ -571,67 +597,6 @@
     renderKeyCards(existing);
     const last = $("#apiKeyList").lastElementChild;
     if (last) $('[data-key-value]', last)?.focus();
-  }
-
-  async function callGeminiWithKeyRotation(settings, dataUrl) {
-    const configured = settings.keys.filter(item => item && item.key && item.key.trim());
-    const activeIndex = Math.max(0, configured.findIndex(item => item.id === settings.activeKeyId || item.active));
-    const ordered = configured.slice(activeIndex).concat(configured.slice(0, activeIndex));
-    let lastError = "Gemini request failed.";
-    const imageMatch = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([\s\S]+)$/i);
-    if (!imageMatch) throw new Error("The selected image format is not supported. Try JPG, PNG, or WEBP.");
-    const mimeType = imageMatch[1].toLowerCase() === "image/jpg" ? "image/jpeg" : imageMatch[1].toLowerCase();
-    const base64 = imageMatch[2];
-
-    for (let i = 0; i < ordered.length; i++) {
-      const keyItem = ordered[i];
-      try {
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": keyItem.key
-            },
-            body: JSON.stringify({
-              contents: [{
-                parts: [
-                  { text: `Read this job vacancy poster and extract the details. Return only a valid JSON object with fields: company, role, location, email, whatsapp, deadline, source, description, requirements, applicationInstructions, nextAction, notes, missingFields. Use strings for single-value fields, arrays of strings for requirements, applicationInstructions and missingFields. Do not invent information. Use empty strings for unknown single-value fields. Set source to "Job poster". Detect the vacancy language and return it in vacancyLanguage as "en" or "id". Keep extracted description and requirements in the original vacancy language. Write notes in English. Do not invent missing information.` },
-                  { inlineData: { mimeType, data: base64 } }
-                ]
-              }],
-              generationConfig: {
-                temperature: 0.1,
-                maxOutputTokens: 1800,
-                responseMimeType: "application/json"
-              }
-            })
-          }
-        );
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          lastError = payload?.error?.message || `Gemini returned HTTP ${response.status}.`;
-          // Try another saved key for quota/rate-limit/auth errors.
-          if ([400, 401, 403, 429].includes(response.status) && i < ordered.length - 1) continue;
-          throw new Error(lastError);
-        }
-        const contentParts = payload?.candidates?.[0]?.content?.parts || [];
-        const text = contentParts.map(part => part.text || "").join("\n").trim();
-        if (!text) throw new Error("Gemini returned no text. Check model access and try again.");
-        const data = extractJSON(text);
-        // Remember which key succeeded as the active key for the next request.
-        const updated = getAISettings();
-        updated.activeKeyId = keyItem.id;
-        updated.keys = updated.keys.map(item => ({ ...item, active: item.id === keyItem.id }));
-        localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(updated));
-        return data;
-      } catch (error) {
-        lastError = error.message || lastError;
-        if (i === ordered.length - 1) throw new Error(lastError);
-      }
-    }
-    throw new Error(lastError);
   }
 
   async function testGemini() {
@@ -773,14 +738,14 @@
       Object.entries(map).forEach(([key, name]) => {
         const field = form.elements.namedItem(name);
         if (field && data[key] !== undefined && data[key] !== null) {
-          field.value = Array.isArray(data[key]) ? data[key].join("\\n") : String(data[key]);
+          field.value = Array.isArray(data[key]) ? data[key].join("\n") : String(data[key]);
         }
       });
       if (form.elements.requirements && data.requirements !== undefined) {
-        form.elements.requirements.value = Array.isArray(data.requirements) ? data.requirements.join("\\n") : String(data.requirements || "");
+        form.elements.requirements.value = Array.isArray(data.requirements) ? data.requirements.join("\n") : String(data.requirements || "");
       }
       if (form.elements.applicationInstructions && data.applicationInstructions !== undefined) {
-        form.elements.applicationInstructions.value = Array.isArray(data.applicationInstructions) ? data.applicationInstructions.join("\\n") : String(data.applicationInstructions || "");
+        form.elements.applicationInstructions.value = Array.isArray(data.applicationInstructions) ? data.applicationInstructions.join("\n") : String(data.applicationInstructions || "");
       }
       $("#extractionNotes").textContent = data.notes || "Review the extracted fields before saving.";
       $("#extractionMissing").textContent = Array.isArray(data.missingFields) && data.missingFields.length
@@ -842,11 +807,11 @@
           payload = await response.json().catch(() => ({}));
           if (!response.ok) {
             lastError = payload?.error?.message || `API returned HTTP ${response.status}`;
-            if ([401, 403, 429].includes(response.status) && i < ordered.length - 1) continue;
+            if ([400, 401, 403, 429].includes(response.status) && i < ordered.length - 1) continue;
             throw new Error(lastError);
           }
           text = payload?.choices?.[0]?.message?.content;
-          if (Array.isArray(text)) text = text.map(part => part.text || "").join("\\n");
+          if (Array.isArray(text)) text = text.map(part => part.text || "").join("\n");
         } else {
           response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`, {
             method: "POST",
@@ -862,10 +827,10 @@
           payload = await response.json().catch(() => ({}));
           if (!response.ok) {
             lastError = payload?.error?.message || `Gemini returned HTTP ${response.status}`;
-            if ([401, 403, 429].includes(response.status) && i < ordered.length - 1) continue;
+            if ([400, 401, 403, 429].includes(response.status) && i < ordered.length - 1) continue;
             throw new Error(lastError);
           }
-          text = (payload?.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\\n");
+          text = (payload?.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\n");
         }
         const data = parseAIJSON(text);
         const updated = getAISettings();
@@ -881,13 +846,55 @@
     throw new Error(lastError);
   }
 
+  async function generateTextWithKeyRotation(prompt, temperature = 0.35) {
+    const settings = getAISettings();
+    const configured = settings.keys.filter(item => item && typeof item.key === "string" && item.key.trim());
+    if (!configured.length) throw new Error("No AI API key is saved. Open Settings, add a key, and save AI settings.");
+    const activeIndex = Math.max(0, configured.findIndex(item => item.id === settings.activeKeyId || item.active));
+    const ordered = configured.slice(activeIndex).concat(configured.slice(0, activeIndex));
+    let lastError = "AI text generation failed.";
+    for (let i = 0; i < ordered.length; i++) {
+      const item = ordered[i];
+      try {
+        let response, payload;
+        if (settings.provider === "openai") {
+          const root = (settings.baseUrl || "https://openrouter.ai/api/v1").replace(/\/+$/, "");
+          response = await fetch(`${root}/chat/completions`, {method:"POST",headers:{"Content-Type":"application/json","Authorization":`Bearer ${item.key}`},body:JSON.stringify({model:settings.model,temperature,messages:[{role:"user",content:String(prompt)}]})});
+          payload = await response.json().catch(()=>({}));
+          if (!response.ok) throw Object.assign(new Error(payload?.error?.message || `AI provider returned HTTP ${response.status}.`), {status:response.status});
+          const result = payload?.choices?.[0]?.message?.content;
+          const text = Array.isArray(result) ? result.map(part=>part.text||"").join("\n") : String(result||"");
+          if (!text.trim()) throw new Error("The AI provider returned an empty response.");
+          persistActiveAIKey(item.id);
+          return text;
+        }
+        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`, {method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":item.key},body:JSON.stringify({contents:[{parts:[{text:String(prompt)}]}],generationConfig:{temperature}})});
+        payload = await response.json().catch(()=>({}));
+        if (!response.ok) throw Object.assign(new Error(payload?.error?.message || `Gemini returned HTTP ${response.status}.`), {status:response.status});
+        const text = (payload?.candidates?.[0]?.content?.parts||[]).map(part=>part.text||"").join("\n").trim();
+        if (!text) throw new Error("Gemini returned an empty response.");
+        persistActiveAIKey(item.id);
+        return text;
+      } catch (error) {
+        lastError = error.message || lastError;
+        const retryable = [400,401,403,429].includes(error.status);
+        if (!retryable || i === ordered.length-1) throw new Error(lastError);
+      }
+    }
+    throw new Error(lastError);
+  }
+  function persistActiveAIKey(id) {
+    const updated = getAISettings();
+    updated.activeKeyId = id;
+    updated.keys = updated.keys.map(item=>({...item,active:item.id===id}));
+    localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(updated));
+  }
+  window.JobPilotAI = { generateText: generateTextWithKeyRotation };
+
   function bindPosterEvents() {
     const dropzone = $("#posterDropzone");
     $("#choosePoster").addEventListener("click", () => $("#posterFile").click());
     $("#posterFile").addEventListener("change", event => loadPosterFile(event.target.files && event.target.files[0]));
-    ["dragenter", "dragover"].forEach(type => dropzone.addEventListener(type, event => { event.preventDefault(); dropzone.classList.add("dragging"); }));
-    ["dragleave", "drop"].forEach(type => dropzone.addEventListener(type, event => { event.preventDefault(); dropzone.classList.remove("dragging"); }));
-    dropzone.addEventListener("drop", event => { const file = [...(event.dataTransfer?.files || [])].find(f => f.type.startsWith("image/")); if (file) loadPosterFile(file); else setAIStatus("Drop an image file such as JPG, PNG, or WEBP.", "error"); });
     $("#removePoster").addEventListener("click", () => clearPoster());
     $("#extractPoster").addEventListener("click", extractPoster);
     $("#addApiKey").addEventListener("click", () => addKeyCard());
@@ -903,6 +910,10 @@
         $("#posterFile").click();
       }
     });
+    dropzone.addEventListener("dragenter", event => {
+      event.preventDefault();
+      dropzone.classList.add("dragging");
+    });
     dropzone.addEventListener("dragover", event => {
       event.preventDefault();
       dropzone.classList.add("dragging");
@@ -911,8 +922,9 @@
     dropzone.addEventListener("drop", event => {
       event.preventDefault();
       dropzone.classList.remove("dragging");
-      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-      loadPosterFile(file);
+      const file = [...(event.dataTransfer?.files || [])].find(f => f.type && f.type.startsWith("image/"));
+      if (file) loadPosterFile(file);
+      else setAIStatus("Drop an image file such as JPG, PNG, or WEBP.", "error");
     });
     function handleImagePaste(event) {
       const items = event.clipboardData && event.clipboardData.items;
@@ -941,9 +953,6 @@
       if (!dropzone.contains(event.target)) handleImagePaste(event);
     });
 
-    $("#addApiKey").addEventListener("click", () => addKeyCard());
-    $("#saveAISettings").addEventListener("click", () => saveAISettings(false));
-    $("#testGemini").addEventListener("click", testGemini);
     if ($("#aiProvider")) $("#aiProvider").addEventListener("change", () => {
       if ($("#aiProvider").value === "gemini" && $("#aiModel").value.includes("/")) $("#aiModel").value = "gemini-3.1-flash-lite";
       if ($("#aiProvider").value === "openai" && !$("#aiModel").value.includes("/")) $("#aiModel").value = "google/gemini-2.0-flash-001";

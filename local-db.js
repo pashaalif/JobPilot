@@ -24,7 +24,15 @@
       const records=await all(); const map=new Map(records.map(r=>[r.key,r]));
       // Existing browser records win on migration; missing cache values can be restored from IndexedDB.
       for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key)continue;const value=localStorage.getItem(key);if(value!==null)await put(key,value);}
-      for(const [key,record] of map){if(localStorage.getItem(key)===null && typeof record.value==="string")rawSet(key,record.value);}
+      // Keep legacy recovery snapshots in IndexedDB, then free localStorage quota.
+      for (const key of ["jobpilot.v12.preCloudApplyBackup", "jobpilot.v12.preMigrationBackup"]) {
+        const value = localStorage.getItem(key);
+        if (value !== null) {
+          await put(key, value);
+          Storage.prototype.removeItem.call(localStorage, key);
+        }
+      }
+      for(const [key,record] of map){if(["jobpilot.v12.preCloudApplyBackup","jobpilot.v12.preMigrationBackup"].includes(key))continue;if(localStorage.getItem(key)===null && typeof record.value==="string")rawSet(key,record.value);}
       window.dispatchEvent(new CustomEvent("jobpilot:local-db-ready",{detail:{records:map.size}}));
       const status=document.getElementById("localDbStatus"); if(status)status.textContent="Local storage ready · IndexedDB mirror";
     } catch(e) { console.warn("JobPilot IndexedDB initialization failed",e); const status=document.getElementById("localDbStatus");if(status)status.textContent="IndexedDB unavailable · browser storage in use"; }
@@ -35,5 +43,5 @@
   Storage.prototype.removeItem=function(key){originalRemove.call(this,key);if(this===localStorage)remove(String(key)).catch(()=>{});};
   const originalClear=Storage.prototype.clear;
   Storage.prototype.clear=function(){originalClear.call(this);if(this===localStorage)all().then(rows=>Promise.all(rows.map(r=>remove(r.key)))).catch(()=>{});};
-  window.JobPilotLocalDB={ready:migrateAndRestore(), async exportAll(){return await all();}, async restore(records){for(const r of records||[])if(r&&typeof r.key==="string")await put(r.key,String(r.value??""));await migrateAndRestore();}};
+  window.JobPilotLocalDB={ready:migrateAndRestore(), async putRecord(key,value){if(typeof key!=="string"||!key)throw new Error("A record key is required.");return await put(key,typeof value==="string"?value:JSON.stringify(value));}, async getRecord(key){const db=await openDB();return await new Promise((resolve,reject)=>{const r=db.transaction(STORE,"readonly").objectStore(STORE).get(key);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);});}, async removeRecord(key){return await remove(key);}, async exportAll(){return await all();}, async restore(records){for(const r of records||[])if(r&&typeof r.key==="string")await put(r.key,String(r.value??""));await migrateAndRestore();}};
 })();

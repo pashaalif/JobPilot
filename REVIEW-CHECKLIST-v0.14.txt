@@ -1,0 +1,50 @@
+JobPilot v0.14 — Post-Generation Review Checklist
+=================================================
+Mark [x] only after performing each test. Use [!] for failed and [?] for not verified.
+
+A. Package and preservation
+[ ] JobPilot_v0.14.zip opens and contains the complete project.
+[ ] All 9 PDFs remain in cv-library/.
+[ ] icon.svg, supabase-setup.sql, and SUPABASE-SETUP.txt are present.
+[ ] Historical test and documentation files remain present and unchanged.
+[ ] Original JobPilot_v0.13.zip and earlier archives remain untouched.
+[ ] A fresh JSON backup of existing application data has been exported.
+
+B. App behavior
+[ ] Add API key creates exactly one key card.
+[ ] Test Gemini connection fires only one request.
+[ ] Dropping a poster processes it once and rejects non-image files.
+[ ] Poster extraction places arrays into textareas with actual line breaks.
+[ ] Dashboard and Applications rows show valid dates for ISO timestamps.
+[ ] Application detail form contains only one CV type selector.
+[ ] Documents navigation parent is active for Additional Documents Library.
+[ ] Custom required documents can be added and retained on an application.
+
+C. AI generation and communication
+[ ] All document-generation actions work with valid provider configuration.
+[ ] Shared multi-key rotation retries HTTP 400/401/403/429 where appropriate.
+[ ] Successful text generation persists the working activeKeyId.
+[ ] Indonesian WhatsApp number 0812-3456-7890 opens as 6281234567890.
+[ ] Uploaded CV PDF text extraction works with the configured PDF.js worker.
+
+D. Storage, sync, and deletion recovery
+[ ] Existing localStorage keys remain unchanged.
+[ ] jobpilot-local-db remains the IndexedDB database name.
+[ ] Pre-cloud recovery snapshot is stored in IndexedDB before cloud apply.
+[ ] Legacy v0.12 backup snapshots are mirrored to IndexedDB before localStorage cleanup.
+[ ] Deleting an application creates a tombstone; Undo removes it and updates the timestamp.
+[ ] Deleting uploaded CVs and supporting documents creates tombstones.
+[ ] A deleted item does not resurrect after sync with an older cloud copy.
+[ ] Backup/restore retains attachment bytes and application associations.
+
+E. Verification
+[ ] All JavaScript syntax checks pass.
+[ ] tests/v0.14-static-checks.js passes.
+[ ] Live AI generation has been tested in a configured browser.
+[ ] Supabase sync, deletion conflicts, and recovery have been tested against the configured account.
+[ ] Image compression output has been checked for poster text readability on the target device.
+[ ] Testing report is updated with actual results and limitations.
+
+Important
+---------
+The automated checks do not execute the app in a browser and do not prove live AI, Supabase, storage-quota, or restore behavior. Record those results separately.
