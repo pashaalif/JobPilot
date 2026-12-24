@@ -26,8 +26,8 @@
       for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key)continue;const value=localStorage.getItem(key);if(value!==null)await put(key,value);}
       for(const [key,record] of map){if(localStorage.getItem(key)===null && typeof record.value==="string")rawSet(key,record.value);}
       window.dispatchEvent(new CustomEvent("jobpilot:local-db-ready",{detail:{records:map.size}}));
-      const status=document.getElementById("localDbStatus"); if(status)status.textContent="Local database ready · IndexedDB backup active";
-    } catch(e) { console.warn("JobPilot IndexedDB initialization failed",e); const status=document.getElementById("localDbStatus");if(status)status.textContent="Local database unavailable · browser storage still in use"; }
+      const status=document.getElementById("localDbStatus"); if(status)status.textContent="Local storage ready · IndexedDB mirror";
+    } catch(e) { console.warn("JobPilot IndexedDB initialization failed",e); const status=document.getElementById("localDbStatus");if(status)status.textContent="IndexedDB unavailable · browser storage in use"; }
   }
   const originalSet=Storage.prototype.setItem;
   Storage.prototype.setItem=function(key,value){originalSet.call(this,key,value);if(this===localStorage)put(String(key),String(value)).catch(e=>{console.warn("IndexedDB mirror write failed",e);const s=document.getElementById("localDbStatus");if(s)s.textContent="Local database backup needs attention";});};

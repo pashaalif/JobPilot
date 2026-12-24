@@ -70,6 +70,11 @@
     if (view === "followups") { view = "applications"; const f = $("#statusFilter"); if (f) f.value = "followups"; }
     $$(".view").forEach(section => section.classList.toggle("active", section.id === `view-${view}`));
     $$(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+    $$(".nav-subitem[data-view]").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+    const dashMenu=$("#dashboardSubmenu"), dashToggle=$("#dashboardMenuToggle");
+    if (dashMenu && dashToggle) { const open = view === "capture" || !dashMenu.hidden; dashMenu.hidden = !open; dashToggle.setAttribute("aria-expanded", String(open)); }
+    const commMenu=$("#communicationSubmenu"), commToggle=$("#communicationMenuToggle");
+    if (commMenu && commToggle && view === "communications") { commMenu.hidden=false; commToggle.setAttribute("aria-expanded","true"); }
     const titles = { dashboard: "Dashboard", applications: "Applications", capture: "Add a job", documents: "Documents", communications: "Communication & Preparation", "cv-library": "CV library", followups: "Applications", settings: "Settings" };
     $("#pageTitle").textContent = titles[view];
     $("#sidebar").classList.remove("open");
@@ -93,6 +98,7 @@
         <div class="app-info">
           <strong>${title}</strong>
           <small>${company} · ${location}</small>
+          ${job.nextAction ? `<small class="app-next-action">Next: ${escapeHTML(job.nextAction)}</small>` : ""}
         </div>
         <div class="app-side">
           <span class="status-pill ${statusClass(status)}">${status}</span>
@@ -117,7 +123,7 @@
     const body = $("#detailBody");
     body.innerHTML = `<form id="detailEditForm" class="detail-edit-form">
       ${input('company','Company',job.company)}${input('role','Job title',job.role)}${input('location','Location',job.location)}
-      <label class="detail-edit-field"><span>Status</span><select name="status">${["Saved","Applied","Interview","Offer","Rejected","Withdrawn"].map(x=>`<option ${x===(job.status||'Saved')?'selected':''}>${x}</option>`).join('')}</select></label>
+      <label class="detail-edit-field"><span>Status</span><select name="status">${["Saved","Applied","No Response","Interview","Offer","Rejected","Withdrawn"].map(x=>`<option ${x===(job.status||'Saved')?'selected':''}>${x}</option>`).join('')}</select></label>
       ${input('source','Source',job.source)}${input('deadline','Application deadline',job.deadline,'date')}${input('email','Recruiter email',job.email,'email')}${input('whatsapp','WhatsApp contact',job.whatsapp)}
       ${input('recruiterName','Recruiter name',job.recruiterName)}${input('interviewDate','Interview date & time',job.interviewDate,'datetime-local')}${input('followUpDate','Follow-up date',job.followUpDate,'date')}${input('nextAction','Next action',job.nextAction)}
       ${input('conversationNotes','Recruiter conversation notes',job.conversationNotes,'textarea',true)}${input('requirements','Requirements',job.requirements,'textarea',true)}${input('applicationInstructions','Application instructions',job.applicationInstructions,'textarea',true)}${input('description','Job description',job.description,'textarea',true)}
@@ -134,6 +140,7 @@
       const previousStatus = job.status || "Saved";
       for (const [key,value] of data.entries()) updated[key] = String(value).trim();
       const now = new Date().toISOString();
+      if (updated.status !== previousStatus) { updated.timeline = Array.isArray(updated.timeline) ? updated.timeline : []; updated.timeline.push({at:now,type:"status",from:previousStatus,to:updated.status}); }
       if (updated.status === "Applied" && previousStatus !== "Applied") updated.appliedAt = now;
       else if (updated.status === "Applied" && !updated.appliedAt) updated.appliedAt = updated.createdAt || now;
       updated.updatedAt = now;
@@ -237,6 +244,7 @@
       applicationInstructions: String(data.get("applicationInstructions") || "").trim(),
       nextAction: String(data.get("nextAction") || "").trim(),
       createdAt: now,
+      timeline: [{at:now,type:"created",status:String(data.get("status")||"Saved")}],
       updatedAt: now
     };
 
@@ -256,6 +264,7 @@
     const job = applications.find(item => item.id === id);
     if (!job) return;
     const now = new Date().toISOString();
+    if (status !== job.status) { job.timeline = Array.isArray(job.timeline) ? job.timeline : []; job.timeline.push({at:now,type:"status",from:job.status||"Saved",to:status}); }
     if (status === "Applied" && job.status !== "Applied") job.appliedAt = now;
     if (status !== "Applied" && job.status === "Applied") job.appliedAt = job.appliedAt || job.updatedAt || now;
     job.status = status;
@@ -270,21 +279,34 @@
     const job = applications.find(item => item.id === id);
     if (!job) return;
     if (!window.confirm(`Delete the application for "${job.role}" at "${job.company}"? This cannot be undone.`)) return;
+    const deletedIndex = applications.findIndex(item => item.id === id);
+    const deletedJob = applications[deletedIndex];
     applications = applications.filter(item => item.id !== id);
     if (persist()) {
       renderAll();
-      showToast("Application deleted.");
+      const toast = $("#toast"); toast.innerHTML = 'Application deleted. <button type="button" id="undoDelete" class="undo-delete">Undo</button>'; toast.classList.add("show");
+      $("#undoDelete")?.addEventListener("click",()=>{applications.splice(Math.min(deletedIndex,applications.length),0,deletedJob);persist();renderAll();toast.classList.remove("show");showToast("Application restored.");});
     }
   }
 
   function exportData() {
     const backup = {
       app: "JobPilot",
-      version: "0.9",
+      version: "0.10",
       exportedAt: new Date().toISOString(),
       applications,
+      indexedDBRecords: null,
       extra: (()=>{try{return JSON.parse(localStorage.getItem("jobpilot.v06.extra")||"{\"uploaded\":[]}")}catch{return {uploaded:[]}}})()
     };
+    Promise.resolve(window.JobPilotLocalDB?.exportAll?.()).then(rows => {
+      backup.indexedDBRecords = rows || [];
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url;
+      link.download = `jobpilot-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+      showToast("JSON backup exported, including local database records where available.");
+    }).catch(()=>showToast("Could not export the local database records."));
+    return;
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -788,6 +810,10 @@
   function bindEvents() {
     $$(".nav-item").forEach(button => button.addEventListener("click", () => navigate(button.dataset.view)));
     $$(".nav-subitem[data-view]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.view); const menu=$("#dashboardSubmenu"), toggle=$("#dashboardMenuToggle"); if(menu)menu.hidden=true; if(toggle)toggle.setAttribute("aria-expanded","false"); }));
+    const commToggle=$("#communicationMenuToggle");
+    if(commToggle) commToggle.addEventListener("click",()=>{const menu=$("#communicationSubmenu"), opening=menu.hidden;menu.hidden=!opening;commToggle.setAttribute("aria-expanded",String(opening));});
+    $$("[data-comm-nav]").forEach(button=>button.addEventListener("click",()=>{navigate("communications");const type=button.dataset.commNav;const target=document.querySelector(`[data-comm-type="${type}"]`);if(target)target.click();}));
+    $("#storageIndicator")?.addEventListener("click",()=>showToast($("#localDbStatus")?.textContent||"Storage status unavailable."));
     const dashboardMenuToggle = $("#dashboardMenuToggle");
     if (dashboardMenuToggle) dashboardMenuToggle.addEventListener("click", () => {
       const menu = $("#dashboardSubmenu");
@@ -798,12 +824,14 @@
     $$("[data-goto]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.goto)));
     $("#topAdd").addEventListener("click", openCapture);
     $("#welcomeAdd").addEventListener("click", openCapture);
-    $("#listAdd").addEventListener("click", openCapture);
+
     $("#cancelForm").addEventListener("click", () => navigate("dashboard"));
     $("#jobForm").addEventListener("submit", saveJob);
     $("#searchInput").addEventListener("input", renderApplications);
     $("#statusFilter").addEventListener("change", renderApplications);
     $("#exportData").addEventListener("click", exportData);
+    $("#restoreData")?.addEventListener("click",()=>$("#restoreDataFile").click());
+    $("#restoreDataFile")?.addEventListener("change",async e=>{const file=e.target.files?.[0];if(!file)return;try{const backup=JSON.parse(await file.text());if(backup.app!=="JobPilot"||!Array.isArray(backup.applications))throw new Error("This is not a valid JobPilot backup.");if(!confirm(`Merge ${backup.applications.length} application records from this backup? Existing records with the same ID may be updated.`))return;const map=new Map(applications.map(j=>[j.id,j]));for(const j of backup.applications){if(j&&j.id)map.set(j.id,{...(map.get(j.id)||{}),...j});}applications=[...map.values()].sort((a,b)=>new Date(b.updatedAt||b.createdAt||0)-new Date(a.updatedAt||a.createdAt||0));if(backup.extra)localStorage.setItem("jobpilot.v06.extra",JSON.stringify(backup.extra));if(Array.isArray(backup.indexedDBRecords))await window.JobPilotLocalDB?.restore?.(backup.indexedDBRecords);persist();renderAll();showToast("Backup merged. Review your records and sync status.");}catch(err){showToast("Backup restore failed: "+err.message)}finally{e.target.value=""}});
     $("#clearData").addEventListener("click", clearData);
     $("#menuToggle").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
     bindPosterEvents();

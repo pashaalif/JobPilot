@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101828">
-  <title>JobPilot v0.9 — Personal Job Workspace</title>
+  <title>JobPilot v0.10 — Personal Job Workspace</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -14,13 +14,13 @@
       <div class="brand">
         <div class="brand-mark"><img src="icon.svg" alt="" width="27" height="27"></div>
         <div><strong>JobPilot</strong><small>Job search workspace</small></div>
-        <span class="version">v0.9</span>
+        <span class="version">v0.10</span>
       </div>
       <nav class="nav">
         <div class="nav-group">
           <div class="nav-parent-row">
             <button class="nav-item active" data-view="dashboard"><span>▦</span> Dashboard</button>
-            <button class="nav-expand" id="dashboardMenuToggle" type="button" aria-label="Show dashboard actions" aria-expanded="false">⌄</button>
+            <button class="nav-expand" id="dashboardMenuToggle" type="button" aria-label="Toggle Dashboard submenu" aria-expanded="false"><span class="chevron" aria-hidden="true"></span></button>
           </div>
           <div class="nav-submenu" id="dashboardSubmenu" hidden>
             <button class="nav-subitem" data-view="capture">＋ Add a job</button>
@@ -28,15 +28,17 @@
         </div>
         <button class="nav-item" data-view="applications"><span>▤</span> Applications</button>
         <button class="nav-item" data-view="documents"><span>✦</span> Documents</button>
-        <button class="nav-item" data-view="communications"><span>☏</span> Communication &amp; Preparation</button>
+        <div class="nav-group communication-nav-group">
+          <div class="nav-parent-row"><button class="nav-item" data-view="communications"><span>☏</span> Communication &amp; Preparation</button><button class="nav-expand" id="communicationMenuToggle" type="button" aria-label="Toggle communication tools" aria-expanded="false"><span class="chevron" aria-hidden="true"></span></button></div>
+          <div class="nav-submenu" id="communicationSubmenu" hidden>
+            <button class="nav-subitem" data-comm-nav="email">Application Email</button><button class="nav-subitem" data-comm-nav="whatsapp">WhatsApp Message</button><button class="nav-subitem" data-comm-nav="interview">Interview Preparation</button><button class="nav-subitem" data-comm-nav="followupEmail">Follow-up Email</button><button class="nav-subitem" data-comm-nav="followupWhatsApp">Follow-up WhatsApp</button>
+          </div>
+        </div>
         <button class="nav-item" data-view="cv-library"><span>▧</span> CV library</button>
         
         <button class="nav-item" data-view="settings"><span>⚙</span> Settings</button>
       </nav>
-      <div class="sidebar-note"><small id="localDbStatus">Preparing local database…</small>
-        <span class="status-dot"></span>
-        <div><strong>Personal workspace</strong><small>Local database plus optional Supabase cloud sync.</small></div>
-      </div>
+      <button class="storage-indicator" id="storageIndicator" type="button" title="Storage and synchronization status"><span class="status-dot"></span><span id="localDbStatus">Checking local storage…</span><span class="storage-chevron">›</span></button>
     </aside>
 
     <main class="main">
@@ -82,7 +84,6 @@
         <div class="toolbar">
           <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search company, role, or location…"></label>
           <select id="statusFilter" aria-label="Filter by status"><option value="all">All statuses</option><option value="followups">Follow-ups due</option><option>Saved</option><option>Applied</option><option>Interview</option><option>Offer</option><option>Rejected</option><option>Withdrawn</option></select>
-          <button class="primary-button" id="listAdd">＋ Add job</button>
         </div>
         <section class="panel table-panel">
           <div class="panel-heading"><div><h3>All applications</h3><p id="resultCount">0 opportunities</p></div></div>
@@ -156,13 +157,13 @@
       </section>
 
       <section class="view" id="view-communications">
-        
+        <div class="view-intro"><p class="eyebrow">COMMUNICATION WORKSPACE</p><h2>Communication &amp; Preparation</h2><p>Choose a tool below. Each tool keeps its own saved draft.</p></div>
         <section class="panel communication-panel">
           <div class="form-grid">
             <label>Job application<select id="commJobSelect"></select></label>
             <label>Output language<select id="commLanguage"><option value="auto">Detect from vacancy</option><option value="en">English</option><option value="id">Indonesian</option></select></label>
           </div>
-          <label class="full-label">Your factual profile / additional experience<textarea id="commProfile" rows="3" placeholder="Optional factual updates to personalize the message."></textarea></label>
+          <label class="full-label factual-updates">Optional factual updates<textarea id="commProfile" rows="4" placeholder="Add only verified facts relevant to this application. This stays separate from the vacancy description."></textarea><small class="field-hint">Personal facts are optional. Avoid adding experience or qualifications you cannot verify.</small></label>
           <div class="communication-tool-grid">
             <button class="communication-tool" type="button" data-comm-type="email"><span class="communication-tool-icon">✉</span><strong>Application email</strong><small>Generate a subject and email body.</small><span class="tool-action">Generate draft →</span></button>
             <button class="communication-tool" type="button" data-comm-type="whatsapp"><span class="communication-tool-icon">☏</span><strong>WhatsApp message</strong><small>Prepare a concise application message.</small><span class="tool-action">Generate draft →</span></button>
@@ -242,18 +243,19 @@
                 <button class="primary-button" id="syncNow" type="button" disabled>Sync now</button>
                 <button class="secondary-button" id="pullCloud" type="button" disabled>Restore from cloud</button>
               </div>
-              <small class="field-hint">First-time setup: create a Supabase project, run the SQL file included with JobPilot v0.9, then save your project URL and publishable key. On first sync, local and cloud application records are merged by ID; newer edits win. Keep a separate JSON backup before using sync.</small>
+              <small class="field-hint">First-time setup: create a Supabase project, run the SQL file included with JobPilot v0.10, then save your project URL and publishable key. On first sync, local and cloud application records are merged by ID; newer edits win. Keep a separate JSON backup before using sync.</small>
             </div>
           </div>
-          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.9 · Personal application workspace</p></div><span class="pill status-saved">v0.9</span></div>
+          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.10 · Personal application workspace</p></div><span class="pill status-saved">v0.10</span></div>
           <div class="settings-row"><div class="settings-symbol">▤</div><div class="settings-copy"><strong>Storage</strong><p>Application records are stored locally first. Connect Supabase in Settings to sync application records and uploaded CV-library data across devices.</p></div></div>
           <div class="settings-row"><div class="settings-symbol">✦</div><div class="settings-copy"><strong>Personal AI connection</strong><p>Direct browser requests may be blocked by provider CORS rules. API keys in browser storage are not encrypted; do not share this profile with keys saved.</p></div><span class="pill pill-muted">Personal use</span></div>
           <div class="settings-row"><div class="settings-symbol">⇩</div><div class="settings-copy"><strong>Export your data</strong><p>Download your application records as a JSON backup.</p></div><button class="secondary-button" id="exportData">Export JSON</button></div>
+          <div class="settings-row"><div class="settings-symbol">↥</div><div class="settings-copy"><strong>Restore JSON backup</strong><p>Merge applications and local database records from a previous JobPilot backup.</p></div><input id="restoreDataFile" type="file" accept="application/json,.json" hidden><button class="secondary-button" id="restoreData" type="button">Restore backup</button></div>
           <div class="settings-row danger-row"><div class="settings-symbol">⌫</div><div class="settings-copy"><strong>Clear local data</strong><p>Remove all JobPilot records from this browser. This cannot be undone.</p></div><button class="danger-button" id="clearData">Clear data</button></div>
         </section>
       </section>
 
-      <footer class="footer"><span>JobPilot <b>v0.8</b></span><span>Built for your next opportunity.</span></footer>
+      <footer class="footer"><span>JobPilot <b>v0.10</b></span><span>Built for your next opportunity.</span></footer>
     </main>
   </div>
 
@@ -262,7 +264,7 @@
     <section class="detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
       <div class="detail-heading"><div><p class="eyebrow">APPLICATION DETAILS</p><h2 id="detailTitle">Job application</h2><p id="detailCompany"></p></div><button class="icon-button" type="button" id="closeDetail" aria-label="Close details">×</button></div>
       <div id="detailBody" class="detail-body"></div>
-      <div class="detail-actions"><button class="secondary-button" type="button" id="detailCloseBottom">Close</button><button class="secondary-button" type="button" id="detailSave">Save changes</button><button class="primary-button" type="button" id="detailMakeDocuments">Create application documents</button></div>
+      <div class="detail-actions"><button class="secondary-button" type="button" id="detailCloseBottom">Cancel</button><button class="primary-button" type="button" id="detailSave">Save Changes</button><button class="secondary-button" type="button" id="detailMakeDocuments">Create application documents</button></div>
     </section>
   </div>
   <script src="https://unpkg.com/@supabase/supabase-js@2"></script>

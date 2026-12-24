@@ -1,4 +1,4 @@
-JOBPILOT v0.9 — PERSONAL JOB APPLICATION WORKSPACE
+JOBPILOT v0.10 — PERSONAL JOB APPLICATION WORKSPACE
 ==================================================
 
 This version preserves the original v0.4 visual design and extends it with
@@ -140,3 +140,11 @@ V0.9 STORAGE NOTES
 - Generated document and communication drafts are stored with their application records, including prior text versions. Supabase sync payload includes application records, so generated content follows those records.
 - Offline edits are stored locally and can be synced later using Sync now. Concurrent cross-device editing is resolved by the existing latest-updated-record merge; it is not a full field-level conflict-resolution system. Review important drafts after syncing.
 - Automated live Supabase, browser printing, and external AI API tests were not performed as part of this package build.
+
+
+V0.10 VALIDATION NOTES
+- IndexedDB remains a local browser database/mirror; it is not an independent physical backup.
+- JSON backup export and merge-based restore are provided, but restore should be tested on a copy of important data first.
+- Live AI requests and Supabase multi-device sync require the user's own configuration and were not live-tested during packaging.
+- Communication tools have a dedicated submenu, but share a common generator/output workspace in this build; fully isolated independent pages remain incomplete.
+- PDF/DOCX layout depends on browser print behavior and external libraries; inspect exported documents before sending.
