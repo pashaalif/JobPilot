@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101828">
-  <title>JobPilot v0.2</title>
+  <title>JobPilot v0.3</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,7 +13,7 @@
       <div class="brand">
         <div class="brand-mark">JP</div>
         <div><strong>JobPilot</strong><small>Job search workspace</small></div>
-        <span class="version">v0.2</span>
+        <span class="version">v0.3</span>
       </div>
       <nav class="nav">
         <button class="nav-item active" data-view="dashboard"><span>▦</span> Dashboard</button>
@@ -23,7 +23,7 @@
       </nav>
       <div class="sidebar-note">
         <span class="status-dot"></span>
-        <div><strong>v0.2 AI-ready mode</strong><small>Your records stay in this browser.</small></div>
+        <div><strong>v0.3 Gemini-ready mode</strong><small>Your records stay in this browser.</small></div>
       </div>
     </aside>
 
@@ -83,12 +83,12 @@
         <section class="panel poster-panel">
           <div class="form-section-title"><span>✦</span><div><h3>AI poster scanner</h3><p>Choose a poster photo, paste an image, or drop it here.</p></div></div>
           <input id="posterFile" type="file" accept="image/*" hidden>
-          <div id="posterDropzone" class="poster-dropzone" tabindex="0" role="button" aria-label="Choose or paste a job poster image">
+          <div id="posterDropzone" class="poster-dropzone" tabindex="0" contenteditable="true" role="textbox" aria-label="Paste a job poster image here using Gboard clipboard" spellcheck="false">
             <div id="posterEmpty" class="poster-empty">
               <div class="upload-symbol">↑</div>
               <strong>Choose or paste a poster image</strong>
-              <span>Tap to select a photo · or copy an image and paste here</span>
-              <small>JPG, PNG, WEBP · up to 8 MB</small>
+              <span>Tap to select a photo · or tap here and paste an image from Gboard</span>
+              <small>JPG, PNG, WEBP · up to 8 MB · Image paste supported where Android/Gboard exposes it</small>
             </div>
             <img id="posterPreview" class="poster-preview" alt="Selected job poster preview" hidden>
           </div>
@@ -129,14 +129,20 @@
         <section class="panel settings-panel">
           <div class="settings-row endpoint-settings">
             <div class="settings-symbol">✦</div>
-            <div class="settings-copy"><strong>AI extraction endpoint</strong><p>Paste the URL of your deployed JobPilot-compatible API proxy. Do not enter an API key here.</p></div>
+            <div class="settings-copy"><strong>Google Gemini API</strong><p>Add one or more Google AI Studio API keys. Keys are saved in this browser's local storage for your personal use; they are not encrypted. Anyone who can inspect this browser profile or app files may be able to access them. Do not share this app with keys saved.</p></div>
             <div class="endpoint-form">
-              <input id="aiEndpoint" type="url" inputmode="url" placeholder="https://your-worker.example.workers.dev/extract">
-              <div class="endpoint-actions"><button class="secondary-button" id="saveEndpoint" type="button">Save endpoint</button><button class="text-button" id="testEndpoint" type="button">Test connection</button></div>
-              <small id="endpointStatus" class="field-hint">No endpoint configured.</small>
+              <label class="setting-label" for="aiModel">Gemini model ID</label>
+              <input id="aiModel" type="text" value="gemini-2.5-flash-lite" placeholder="gemini-2.5-flash-lite" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <small class="field-hint">Use a model ID available to your Google AI Studio account that supports image input. Free-tier availability and limits may change.</small>
+              <div class="key-manager">
+                <div class="key-manager-heading"><strong>Saved API keys</strong><button class="secondary-button" id="addApiKey" type="button">＋ Add key</button></div>
+                <div id="apiKeyList" class="api-key-list"></div>
+                <div class="endpoint-actions"><button class="primary-button" id="saveAISettings" type="button">Save AI settings</button><button class="text-button" id="testGemini" type="button">Test Gemini connection</button></div>
+                <small id="aiSettingsStatus" class="field-hint">No API keys saved.</small>
+              </div>
             </div>
           </div>
-          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.2 · Mobile-first local prototype</p></div><span class="pill status-saved">v0.1</span></div>
+          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.3 · Mobile-first local prototype</p></div><span class="pill status-saved">v0.1</span></div>
           <div class="settings-row"><div class="settings-symbol">▤</div><div class="settings-copy"><strong>Storage</strong><p>Records are stored in this browser using localStorage. They are not synced across devices.</p></div></div>
           <div class="settings-row"><div class="settings-symbol">✦</div><div class="settings-copy"><strong>AI provider integration</strong><p>Not connected in v0.1. A secure server-side API proxy is required before adding real API keys.</p></div><span class="pill pill-muted">Coming later</span></div>
           <div class="settings-row"><div class="settings-symbol">⇩</div><div class="settings-copy"><strong>Export your data</strong><p>Download your application records as a JSON backup.</p></div><button class="secondary-button" id="exportData">Export JSON</button></div>
@@ -144,7 +150,7 @@
         </section>
       </section>
 
-      <footer class="footer"><span>JobPilot <b>v0.2</b></span><span>Built for your next opportunity.</span></footer>
+      <footer class="footer"><span>JobPilot <b>v0.3</b></span><span>Built for your next opportunity.</span></footer>
     </main>
   </div>
 

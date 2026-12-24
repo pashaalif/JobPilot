@@ -2,7 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "jobpilot.v02.applications";
-  const ENDPOINT_KEY = "jobpilot.v02.aiEndpoint";
+  const AI_SETTINGS_KEY = "jobpilot.v03.geminiSettings";
   const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
   let selectedPosterDataUrl = "";
   const views = ["dashboard", "applications", "capture", "settings"];
@@ -148,7 +148,7 @@
     $("#jobForm").elements.status.value = "Saved";
     clearPoster(false);
     $("#extractionReview").hidden = true;
-    setAIStatus("Configure your AI endpoint in Settings before using extraction.", "info");
+    setAIStatus("Add a Gemini API key in Settings before using extraction.", "info");
   }
 
   function openCapture() {
@@ -224,7 +224,7 @@
   function exportData() {
     const backup = {
       app: "JobPilot",
-      version: "0.1",
+      version: "0.3",
       exportedAt: new Date().toISOString(),
       applications
     };
@@ -255,169 +255,216 @@
   }
 
 
-  function getEndpoint() {
-    return (localStorage.getItem(ENDPOINT_KEY) || "").trim().replace(/\/+$/, "");
-  }
-
-  function setAIStatus(message, kind = "info") {
-    const el = $("#aiStatus");
-    if (!el) return;
-    el.textContent = message;
-    el.className = `ai-status ${kind}`;
-  }
-
-  function updatePosterUI() {
-    const hasImage = Boolean(selectedPosterDataUrl);
-    $("#posterPreview").hidden = !hasImage;
-    $("#posterPreview").src = hasImage ? selectedPosterDataUrl : "";
-    $("#posterEmpty").hidden = hasImage;
-    $("#removePoster").hidden = !hasImage;
-    $("#extractPoster").disabled = !hasImage;
-  }
-
-  function clearPoster(showMessage = true) {
-    selectedPosterDataUrl = "";
-    const input = $("#posterFile");
-    if (input) input.value = "";
-    if ($("#posterPreview")) $("#posterPreview").removeAttribute("src");
-    if ($("#posterEmpty")) $("#posterEmpty").hidden = false;
-    if ($("#posterPreview")) $("#posterPreview").hidden = true;
-    if ($("#removePoster")) $("#removePoster").hidden = true;
-    if ($("#extractPoster")) $("#extractPoster").disabled = true;
-    if (showMessage) setAIStatus("Poster removed. Choose or paste another image.", "info");
-  }
-
-  function loadPosterFile(file) {
-    if (!file) return;
-    if (!file.type || !file.type.startsWith("image/")) {
-      setAIStatus("Please choose an image file.", "error");
-      return;
+  function getAISettings() {
+    try {
+      const value = JSON.parse(localStorage.getItem(AI_SETTINGS_KEY) || "{}");
+      return {
+        model: typeof value.model === "string" && value.model.trim()
+          ? value.model.trim()
+          : "gemini-2.5-flash-lite",
+        activeKeyId: value.activeKeyId || "",
+        keys: Array.isArray(value.keys) ? value.keys : []
+      };
+    } catch {
+      return { model: "gemini-2.5-flash-lite", activeKeyId: "", keys: [] };
     }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setAIStatus("This image is larger than 8 MB. Choose a smaller image or screenshot.", "error");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      selectedPosterDataUrl = String(reader.result || "");
-      updatePosterUI();
-      setAIStatus("Poster ready. Tap “Extract with AI” to read its details.", "success");
-    };
-    reader.onerror = () => setAIStatus("Could not read this image. Please try another file.", "error");
-    reader.readAsDataURL(file);
   }
 
-  function extractJSON(text) {
-    const cleaned = String(text || "").trim()
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/, "");
-    const start = cleaned.indexOf("{");
-    const end = cleaned.lastIndexOf("}");
-    if (start < 0 || end <= start) throw new Error("The AI response did not contain valid JSON.");
-    return JSON.parse(cleaned.slice(start, end + 1));
-  }
-
-  function fillIfPresent(form, name, value) {
-    if (value === undefined || value === null || value === "") return;
-    const field = form.elements.namedItem(name);
-    if (field) field.value = String(value);
-  }
-
-  async function extractPoster() {
-    if (!selectedPosterDataUrl) {
-      setAIStatus("Choose a poster image first.", "error");
-      return;
-    }
-    const endpoint = getEndpoint();
-    if (!endpoint) {
-      setAIStatus("No AI endpoint configured. Open Settings and save your deployed extraction endpoint.", "error");
-      return;
+  function saveAISettings(silent = false) {
+    const model = ($("#aiModel").value || "").trim();
+    if (!model) {
+      $("#aiSettingsStatus").textContent = "Enter a Gemini model ID.";
+      return false;
     }
 
-    const button = $("#extractPoster");
-    button.disabled = true;
-    button.textContent = "Reading poster…";
-    setAIStatus("Sending the poster to your configured AI endpoint. This may take a few seconds.", "info");
-    $("#extractionReview").hidden = true;
+    const cards = $$(".api-key-card");
+    const keys = cards.map(card => ({
+      id: card.dataset.keyId,
+      label: ($('[data-key-label]', card).value || "").trim() || "Gemini key",
+      key: ($('[data-key-value]', card).value || "").trim(),
+      active: $('[data-key-active]', card).checked
+    })).filter(item => item.key);
+
+    if (keys.length && !keys.some(item => item.active)) keys[0].active = true;
+    const active = keys.find(item => item.active);
+    const settings = { model, keys, activeKeyId: active ? active.id : "" };
 
     try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          image: selectedPosterDataUrl,
-          task: "extract_job_poster",
-          language: "id"
-        })
+      localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(settings));
+      $("#aiSettingsStatus").textContent = keys.length
+        ? `${keys.length} API key${keys.length === 1 ? "" : "s"} saved in this browser.`
+        : "No API keys saved. Add a key to enable extraction.";
+      if (!silent) showToast("Gemini settings saved.");
+      setAIStatus(keys.length
+        ? `Gemini configured with ${keys.length} saved key${keys.length === 1 ? "" : "s"}.`
+        : "Add a Gemini API key in Settings before using extraction.", "info");
+      return true;
+    } catch (error) {
+      $("#aiSettingsStatus").textContent = "Could not save settings. Browser storage may be full.";
+      return false;
+    }
+  }
+
+  function renderKeyCards(keys = []) {
+    const container = $("#apiKeyList");
+    container.innerHTML = "";
+    if (!keys.length) {
+      container.innerHTML = '<div class="key-empty">No keys added yet. Tap “Add key” to start.</div>';
+      return;
+    }
+    keys.forEach((item, index) => {
+      const card = document.createElement("div");
+      card.className = "api-key-card";
+      card.dataset.keyId = item.id || `key-${Date.now()}-${index}`;
+      card.innerHTML = `
+        <label>Key label
+          <input type="text" data-key-label maxlength="60" placeholder="e.g. Main key" autocomplete="off">
+        </label>
+        <label>Google AI Studio API key
+          <input type="password" data-key-value autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste API key here">
+        </label>
+        <div class="key-card-actions">
+          <label><input type="radio" name="activeGeminiKey" data-key-active> Use first</label>
+          <button type="button" class="key-remove">Remove key</button>
+        </div>`;
+      $('[data-key-label]', card).value = item.label || `Key ${index + 1}`;
+      $('[data-key-value]', card).value = item.key || "";
+      $('[data-key-active]', card).checked = Boolean(item.active) || (!keys.some(key => key.active) && index === 0);
+      $('[data-key-active]', card).setAttribute("aria-label", "Select active API key");
+      $('[data-key-active]', card).addEventListener("change", () => {
+        $$(".api-key-card [data-key-active]").forEach(radio => { radio.checked = radio === $('[data-key-active]', card); });
       });
+      $(".key-remove", card).addEventListener("click", () => {
+        card.remove();
+        if (!$("#apiKeyList").querySelector(".api-key-card")) {
+          $("#apiKeyList").innerHTML = '<div class="key-empty">No keys added yet. Tap “Add key” to start.</div>';
+        }
+        saveAISettings(true);
+      });
+      container.appendChild(card);
+    });
+  }
+
+  function addKeyCard(item = {}) {
+    const existing = $$(".api-key-card").map(card => ({
+      id: card.dataset.keyId,
+      label: $('[data-key-label]', card).value,
+      key: $('[data-key-value]', card).value,
+      active: $('[data-key-active]', card).checked
+    }));
+    existing.push({
+      id: item.id || `key-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      label: item.label || `Key ${existing.length + 1}`,
+      key: item.key || "",
+      active: item.active || existing.length === 0
+    });
+    renderKeyCards(existing);
+    const last = $("#apiKeyList").lastElementChild;
+    if (last) $('[data-key-value]', last)?.focus();
+  }
+
+  async function callGeminiWithKeyRotation(settings, dataUrl) {
+    const configured = settings.keys.filter(item => item && item.key && item.key.trim());
+    const activeIndex = Math.max(0, configured.findIndex(item => item.id === settings.activeKeyId || item.active));
+    const ordered = configured.slice(activeIndex).concat(configured.slice(0, activeIndex));
+    let lastError = "Gemini request failed.";
+    const imageMatch = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([\s\S]+)$/i);
+    if (!imageMatch) throw new Error("The selected image format is not supported. Try JPG, PNG, or WEBP.");
+    const mimeType = imageMatch[1].toLowerCase() === "image/jpg" ? "image/jpeg" : imageMatch[1].toLowerCase();
+    const base64 = imageMatch[2];
+
+    for (let i = 0; i < ordered.length; i++) {
+      const keyItem = ordered[i];
+      try {
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": keyItem.key
+            },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: `Read this job vacancy poster and extract the details. Return only a valid JSON object with fields: company, role, location, email, whatsapp, deadline, source, description, requirements, applicationInstructions, nextAction, notes, missingFields. Use strings for single-value fields, arrays of strings for requirements, applicationInstructions and missingFields. Do not invent information. Use empty strings for unknown single-value fields. Set source to "Job poster". Write notes about unclear or missing information. Use Bahasa Indonesia for notes and descriptions when appropriate.` },
+                  { inlineData: { mimeType, data: base64 } }
+                ]
+              }],
+              generationConfig: {
+                temperature: 0.1,
+                maxOutputTokens: 1800,
+                responseMimeType: "application/json"
+              }
+            })
+          }
+        );
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          lastError = payload?.error?.message || `Gemini returned HTTP ${response.status}.`;
+          // Try another saved key for quota/rate-limit/auth errors.
+          if ([400, 401, 403, 429].includes(response.status) && i < ordered.length - 1) continue;
+          throw new Error(lastError);
+        }
+        const contentParts = payload?.candidates?.[0]?.content?.parts || [];
+        const text = contentParts.map(part => part.text || "").join("\n").trim();
+        if (!text) throw new Error("Gemini returned no text. Check model access and try again.");
+        const data = extractJSON(text);
+        // Remember which key succeeded as the active key for the next request.
+        const updated = getAISettings();
+        updated.activeKeyId = keyItem.id;
+        updated.keys = updated.keys.map(item => ({ ...item, active: item.id === keyItem.id }));
+        localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(updated));
+        return data;
+      } catch (error) {
+        lastError = error.message || lastError;
+        if (i === ordered.length - 1) throw new Error(lastError);
+      }
+    }
+    throw new Error(lastError);
+  }
+
+  async function testGemini() {
+    const saved = saveAISettings(true);
+    if (!saved) return;
+    const settings = getAISettings();
+    const key = settings.keys.find(item => item.id === settings.activeKeyId) || settings.keys[0];
+    if (!key) {
+      $("#aiSettingsStatus").textContent = "Add and save at least one API key first.";
+      return;
+    }
+    $("#aiSettingsStatus").textContent = "Testing Gemini connection…";
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key.key },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: 'Reply with only the word "OK".' }] }],
+            generationConfig: { maxOutputTokens: 8 }
+          })
+        }
+      );
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(payload.error || `AI endpoint returned HTTP ${response.status}.`);
-      }
-      const data = payload.data || payload;
-      const form = $("#jobForm");
-
-      fillIfPresent(form, "company", data.company);
-      fillIfPresent(form, "role", data.role);
-      fillIfPresent(form, "location", data.location);
-      fillIfPresent(form, "email", data.email);
-      fillIfPresent(form, "whatsapp", data.whatsapp);
-      fillIfPresent(form, "deadline", data.deadline);
-      fillIfPresent(form, "source", data.source || "Job poster");
-      fillIfPresent(form, "description", data.description || data.originalText);
-      fillIfPresent(form, "requirements", Array.isArray(data.requirements) ? data.requirements.join("\n• ") : data.requirements);
-      fillIfPresent(form, "applicationInstructions", Array.isArray(data.applicationInstructions) ? data.applicationInstructions.join("\n• ") : data.applicationInstructions);
-      fillIfPresent(form, "nextAction", data.nextAction || "Review application requirements and prepare documents");
-
-      const notes = Array.isArray(data.notes) ? data.notes.join(" ") : (data.notes || "");
-      const missing = Array.isArray(data.missingFields) ? data.missingFields : [];
-      $("#extractionNotes").textContent = notes || "Please verify all extracted fields against the original poster.";
-      $("#extractionMissing").textContent = missing.length ? `Check these fields: ${missing.join(", ")}` : "No missing fields were reported, but verify the details before saving.";
-      $("#extractionReview").hidden = false;
-      setAIStatus("Extraction complete. Review the form fields, correct any mistakes, then save the job.", "success");
-      showToast("Poster details extracted. Please review before saving.");
+      if (!response.ok) throw new Error(payload?.error?.message || `HTTP ${response.status}`);
+      $("#aiSettingsStatus").textContent = `Connection successful using ${settings.model}.`;
+      showToast("Gemini connection successful.");
     } catch (error) {
-      setAIStatus(`${error.message || "Could not extract this poster."} Check the endpoint URL, connection, and whether the configured model supports images.`, "error");
-    } finally {
-      button.disabled = !selectedPosterDataUrl;
-      button.textContent = "✦ Extract with AI";
+      $("#aiSettingsStatus").textContent = `Connection test failed: ${error.message}`;
     }
   }
 
-  async function testEndpoint() {
-    const endpoint = ($("#aiEndpoint").value || "").trim().replace(/\/+$/, "");
-    if (!endpoint) {
-      $("#endpointStatus").textContent = "Enter your deployed endpoint URL first.";
-      return;
-    }
-    $("#endpointStatus").textContent = "Testing endpoint…";
-    try {
-      const response = await fetch(endpoint, {
-        method: "OPTIONS",
-        headers: { "Content-Type": "application/json" }
-      });
-      // OPTIONS can be handled by CORS middleware; 2xx-4xx means the host responded.
-      if (response.status < 500) {
-        $("#endpointStatus").textContent = "Endpoint host responded. Save it and test extraction with a poster image.";
-      } else {
-        $("#endpointStatus").textContent = `Endpoint responded with HTTP ${response.status}. Check deployment settings.`;
-      }
-    } catch (error) {
-      $("#endpointStatus").textContent = "Connection test failed. Check the URL, internet connection and CORS configuration.";
-    }
-  }
-
-  function saveEndpoint() {
-    const endpoint = ($("#aiEndpoint").value || "").trim().replace(/\/+$/, "");
-    if (endpoint && !/^https:\/\/.+/i.test(endpoint)) {
-      $("#endpointStatus").textContent = "Use a full HTTPS URL for your deployed endpoint.";
-      return;
-    }
-    if (endpoint) localStorage.setItem(ENDPOINT_KEY, endpoint);
-    else localStorage.removeItem(ENDPOINT_KEY);
-    $("#endpointStatus").textContent = endpoint ? "Endpoint saved on this browser. No API key is stored here." : "Endpoint removed.";
-    setAIStatus(endpoint ? "AI endpoint configured. Choose a poster and try extraction." : "Configure your AI endpoint in Settings before using extraction.", "info");
-    showToast(endpoint ? "AI endpoint saved." : "AI endpoint cleared.");
+  function loadAISettingsUI() {
+    const settings = getAISettings();
+    $("#aiModel").value = settings.model;
+    renderKeyCards(settings.keys);
+    $("#aiSettingsStatus").textContent = settings.keys.length
+      ? `${settings.keys.length} API key${settings.keys.length === 1 ? "" : "s"} loaded from this browser.`
+      : "No API keys saved.";
+    setAIStatus(settings.keys.length
+      ? `Gemini configured with ${settings.keys.length} saved key${settings.keys.length === 1 ? "" : "s"}.`
+      : "Add a Gemini API key in Settings before using extraction.", "info");
   }
 
   function bindPosterEvents() {
@@ -426,8 +473,9 @@
     $("#posterFile").addEventListener("change", event => loadPosterFile(event.target.files && event.target.files[0]));
     $("#removePoster").addEventListener("click", () => clearPoster());
     $("#extractPoster").addEventListener("click", extractPoster);
-    $("#saveEndpoint").addEventListener("click", saveEndpoint);
-    $("#testEndpoint").addEventListener("click", testEndpoint);
+    $("#addApiKey").addEventListener("click", () => addKeyCard());
+    $("#saveAISettings").addEventListener("click", () => saveAISettings(false));
+    $("#testGemini").addEventListener("click", testGemini);
 
     dropzone.addEventListener("click", event => {
       if (event.target === dropzone || event.target.closest(".poster-empty")) $("#posterFile").click();
@@ -449,23 +497,37 @@
       const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
       loadPosterFile(file);
     });
-    dropzone.addEventListener("paste", event => {
+    function handleImagePaste(event) {
       const items = event.clipboardData && event.clipboardData.items;
-      if (!items) return;
+      if (!items) return false;
       for (const item of items) {
         if (item.type && item.type.startsWith("image/")) {
-          event.preventDefault();
-          loadPosterFile(item.getAsFile());
-          return;
+          const file = item.getAsFile();
+          if (file) {
+            event.preventDefault();
+            event.stopPropagation();
+            loadPosterFile(file);
+            return true;
+          }
         }
       }
-      setAIStatus("Clipboard has no image. Copy the image itself, tap this area, then paste again.", "info");
+      return false;
+    }
+    // Listen globally as some Android keyboards deliver pasted images to the document
+    // instead of the focused dropzone. Also keep the focused-zone listener.
+    dropzone.addEventListener("paste", event => {
+      if (!handleImagePaste(event)) {
+        setAIStatus("If Gboard has an image in its clipboard, tap this area and paste. If no image is detected, use Choose image.", "info");
+      }
+    });
+    document.addEventListener("paste", event => {
+      if (!dropzone.contains(event.target)) handleImagePaste(event);
     });
 
-    const endpoint = getEndpoint();
-    $("#aiEndpoint").value = endpoint;
-    $("#endpointStatus").textContent = endpoint ? "Saved endpoint loaded from this browser." : "No endpoint configured.";
-    setAIStatus(endpoint ? "AI endpoint configured. Choose a poster and try extraction." : "Configure your AI endpoint in Settings before using extraction.", "info");
+    $("#addApiKey").addEventListener("click", () => addKeyCard());
+    $("#saveAISettings").addEventListener("click", () => saveAISettings(false));
+    $("#testGemini").addEventListener("click", testGemini);
+    loadAISettingsUI();
     updatePosterUI();
   }
 

@@ -31,3 +31,23 @@
 .endpoint-form input:focus{border-color:#8497f4;box-shadow:0 0 0 3px #4263eb12}
 .endpoint-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 @media(max-width:700px){.poster-panel{padding:15px}.poster-dropzone{min-height:160px;padding:15px}.poster-preview{max-height:300px}.poster-actions .primary-button{margin-left:0;flex:1}.endpoint-form{padding-left:0}.endpoint-actions .secondary-button{margin-left:0}}
+
+
+/* v0.3: direct Gemini settings and mobile paste support */
+.poster-dropzone[contenteditable="true"]{caret-color:transparent;user-select:text;-webkit-user-select:text;white-space:normal}
+.poster-dropzone[contenteditable="true"]:focus{outline:2px solid #8497f4;outline-offset:2px}
+.poster-dropzone .poster-empty{pointer-events:none}
+.setting-label{display:block;font-size:11px;font-weight:750;color:#465168;margin:4px 0}
+.key-manager{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:14px;margin-top:6px}
+.key-manager-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.key-manager-heading strong{font-size:12px}
+.api-key-list{display:grid;gap:10px}
+.api-key-card{border:1px solid #e3e7ef;border-radius:10px;padding:12px;display:grid;gap:8px;background:#fbfcff}
+.api-key-card label{display:grid;gap:5px;font-size:10px;font-weight:700;color:#59647a}
+.api-key-card input{width:100%;min-width:0;border:1px solid #e3e7ef;border-radius:8px;padding:10px;font-size:12px;background:white;color:var(--ink)}
+.api-key-card .key-card-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.api-key-card .key-card-actions label{display:flex;align-items:center;gap:6px;font-weight:600}
+.api-key-card .key-card-actions input[type="radio"]{width:auto}
+.key-remove{border:0;background:#fff0f0;color:#b84650;border-radius:8px;padding:7px 10px;font-size:10px;font-weight:700}
+.key-empty{font-size:11px;color:#929bad;padding:8px 0}
+@media(max-width:700px){.api-key-card{padding:10px}.key-manager-heading{align-items:flex-start}.endpoint-actions{align-items:stretch}.endpoint-actions button{flex:1}.api-key-card .key-card-actions{align-items:flex-start}}
