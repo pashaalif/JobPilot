@@ -4,16 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101828">
-  <title>JobPilot v0.4</title>
+  <title>JobPilot v0.7 — Personal Job Workspace</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <div class="brand-mark">JP</div>
+        <div class="brand-mark"><img src="icon.svg" alt="" width="27" height="27"></div>
         <div><strong>JobPilot</strong><small>Job search workspace</small></div>
-        <span class="version">v0.6</span>
+        <span class="version">v0.7</span>
       </div>
       <nav class="nav">
         <button class="nav-item active" data-view="dashboard"><span>▦</span> Dashboard</button>
@@ -26,7 +27,7 @@
       </nav>
       <div class="sidebar-note">
         <span class="status-dot"></span>
-        <div><strong>Personal workspace</strong><small>Your records stay in this browser.</small></div>
+        <div><strong>Personal workspace</strong><small>Local-first records with optional Supabase sync.</small></div>
       </div>
     </aside>
 
@@ -34,7 +35,7 @@
       <header class="topbar">
         <button class="mobile-menu" id="menuToggle" aria-label="Open navigation">☰</button>
         <div><p class="eyebrow" id="todayLabel">YOUR WORKSPACE</p><h1 id="pageTitle">Dashboard</h1></div>
-        <button class="primary-button top-add" id="topAdd">＋ <span>Add job</span></button>
+        <div class="topbar-actions"><button class="icon-button theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark mode" title="Toggle dark mode">☾</button><button class="primary-button top-add" id="topAdd">＋ <span>Add job</span></button></div>
       </header>
 
       <section class="view active" id="view-dashboard">
@@ -45,7 +46,7 @@
             <p class="welcome-copy">Keep every application, interview, and next step in one place.</p>
             <button class="welcome-button" id="welcomeAdd">＋ Capture a job</button>
           </div>
-          <div class="welcome-orbit" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit-core">JP</div><span class="orbit-star star-one">✦</span><span class="orbit-star star-two">✧</span></div>
+          <div class="welcome-orbit" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit-core"><img src="icon.svg" alt="JobPilot" width="48" height="48"></div><span class="orbit-star star-one">✦</span><span class="orbit-star star-two">✧</span></div>
         </div>
 
         <div class="stats-grid">
@@ -122,6 +123,7 @@
           <label class="full-label">Job description / pasted poster text<textarea name="description" rows="5" maxlength="12000" placeholder="Paste the vacancy details here…"></textarea><small class="field-hint">The vacancy language guides generated application materials. Always review extracted details.</small></label>
           <label class="full-label">Requirements / qualifications<textarea name="requirements" rows="3" maxlength="6000" placeholder="Requirements and qualifications from the poster"></textarea></label>
           <label class="full-label">Application instructions<textarea name="applicationInstructions" rows="3" maxlength="6000" placeholder="How to apply, email subject format, required documents, and other instructions"></textarea></label>
+          <label class="full-label">Recruiter conversation notes<textarea name="conversationNotes" rows="3" maxlength="6000" placeholder="Recruiter replies, call notes, promises, and conversation history"></textarea></label>
           <label class="full-label">Next action<input name="nextAction" maxlength="200" placeholder="e.g. Tailor CV and send application"></label>
           <div class="form-footer"><p><span class="required">*</span> Required fields</p><div><button type="button" class="secondary-button" id="cancelForm">Cancel</button><button type="submit" class="primary-button">Save job →</button></div></div>
         </form>
@@ -129,11 +131,11 @@
 
 
       <section class="view" id="view-documents">
-        <div class="form-intro"><p class="eyebrow">APPLICATION WORKSPACE</p><h2>Application documents</h2><p>Generate materials in the language of the vacancy, then review and export them.</p></div>
+        
         <section class="panel job-form feature-panel">
           <div class="form-grid">
             <label>Job application<select id="docJobSelect"></select></label>
-            <label>Document type<select id="docType"><option value="cover">Cover letter</option><option value="email">Application email</option><option value="whatsapp">WhatsApp application message</option><option value="cv">Tailored CV content</option><option value="interview">Interview preparation</option><option value="followup">Follow-up message</option></select></label>
+            <label>Document type<select id="docType"><option value="cover">Cover letter</option><option value="cv">Tailored CV content</option></select></label>
             <label>Matched CV<select id="docCvSelect"></select></label>
             <label>Output language<select id="docLanguage"><option value="auto">Detect from vacancy</option><option value="en">English</option><option value="id">Indonesian</option></select></label>
           </div>
@@ -146,17 +148,17 @@
       </section>
 
       <section class="view" id="view-cv-library">
-        <div class="form-intro"><p class="eyebrow">YOUR DOCUMENTS</p><h2>CV library</h2><p>Your current six CV versions are preloaded. Replace or add newer versions whenever you update them.</p></div>
+        
         <section class="panel"><div class="panel-heading"><div><h3>Saved CV versions</h3><p>Original files are preserved in the cv-library folder.</p></div></div><div id="cvLibraryList" class="cv-library-list"></div><div class="cv-upload-area"><label>Upload an updated CV (PDF or DOCX)<input id="newCvFile" type="file" accept=".pdf,.docx,.doc"></label><label>Work category<select id="newCvCategory"><option value="fnb">Food & Beverage / Hospitality</option><option value="admin">Customer Service / Administration</option><option value="general">General / Digital / Creative</option><option value="other">Other</option></select></label><label>Language<select id="newCvLanguage"><option value="en">English</option><option value="id">Indonesian</option></select></label><button class="primary-button" id="saveNewCv" type="button">Save CV to browser</button><p class="field-hint">Uploaded CVs are stored in this browser. Keep a separate backup of important files.</p></div></section>
       </section>
 
       <section class="view" id="view-followups">
-        <div class="form-intro"><p class="eyebrow">NEXT STEPS</p><h2>Follow-ups & communication</h2><p>Review suggested follow-ups, open prepared messages, and track what happens next.</p></div>
+        
         <section class="panel"><div class="panel-heading"><div><h3>Applications needing attention</h3><p>Suggestions only; JobPilot does not send messages automatically.</p></div></div><div id="followupList" class="followup-list"></div></section>
       </section>
 
       <section class="view" id="view-settings">
-        <div class="form-intro"><p class="eyebrow">WORKSPACE</p><h2>Settings</h2><p>Manage your local JobPilot experience.</p></div>
+        
         <section class="panel settings-panel">
           <div class="settings-row endpoint-settings">
             <div class="settings-symbol">✦</div>
@@ -181,23 +183,63 @@
               </div>
             </div>
           </div>
-          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.6 · Personal application workspace</p></div><span class="pill status-saved">v0.1</span></div>
-          <div class="settings-row"><div class="settings-symbol">▤</div><div class="settings-copy"><strong>Storage</strong><p>Records are stored in this browser using localStorage. They are not synced across devices.</p></div></div>
+          <div class="settings-row sync-settings-row">
+            <div class="settings-symbol">⇄</div>
+            <div class="settings-copy"><strong>Cross-device sync · Supabase</strong><p>Sign in with the same account on your phone and laptop to sync application records and uploaded CV-library data. AI provider settings and API keys stay local to each browser and are not uploaded.</p></div>
+            <div class="sync-form">
+              <label class="setting-label" for="supabaseUrl">Supabase project URL</label>
+              <input id="supabaseUrl" type="url" placeholder="https://your-project.supabase.co" autocomplete="url" inputmode="url">
+              <label class="setting-label" for="supabaseAnonKey">Supabase publishable / anon key</label>
+              <input id="supabaseAnonKey" type="password" placeholder="sb_publishable_… or legacy anon key" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <small class="field-hint">Use only the project's publishable (anon) key. Never enter a service-role or secret key here.</small>
+              <div class="sync-actions">
+                <button class="secondary-button" id="saveSupabaseConfig" type="button">Save connection</button>
+                <button class="text-button" id="testSupabaseConnection" type="button">Test connection</button>
+              </div>
+              <div class="sync-divider"></div>
+              <label class="setting-label" for="syncEmail">Account email</label>
+              <input id="syncEmail" type="email" placeholder="you@example.com" autocomplete="email">
+              <label class="setting-label" for="syncPassword">Password</label>
+              <input id="syncPassword" type="password" placeholder="Create or enter your password" autocomplete="current-password">
+              <div class="sync-actions">
+                <button class="primary-button" id="syncSignIn" type="button">Sign in</button>
+                <button class="secondary-button" id="syncSignUp" type="button">Create account</button>
+                <button class="text-button" id="syncSignOut" type="button" hidden>Sign out</button>
+              </div>
+              <div class="sync-status" id="supabaseSyncStatus" role="status" aria-live="polite">Not connected. Add your Supabase project details to begin.</div>
+              <div class="sync-actions">
+                <button class="primary-button" id="syncNow" type="button" disabled>Sync now</button>
+                <button class="secondary-button" id="pullCloud" type="button" disabled>Restore from cloud</button>
+              </div>
+              <small class="field-hint">First-time setup: create a Supabase project, run the SQL file included with JobPilot v0.7, then save your project URL and publishable key. On first sync, local and cloud application records are merged by ID; newer edits win. Keep a separate JSON backup before using sync.</small>
+            </div>
+          </div>
+          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.7 · Personal application workspace</p></div><span class="pill status-saved">v0.7</span></div>
+          <div class="settings-row"><div class="settings-symbol">▤</div><div class="settings-copy"><strong>Storage</strong><p>Application records are stored locally first. Connect Supabase in Settings to sync application records and uploaded CV-library data across devices.</p></div></div>
           <div class="settings-row"><div class="settings-symbol">✦</div><div class="settings-copy"><strong>Personal AI connection</strong><p>Direct browser requests may be blocked by provider CORS rules. API keys in browser storage are not encrypted; do not share this profile with keys saved.</p></div><span class="pill pill-muted">Personal use</span></div>
           <div class="settings-row"><div class="settings-symbol">⇩</div><div class="settings-copy"><strong>Export your data</strong><p>Download your application records as a JSON backup.</p></div><button class="secondary-button" id="exportData">Export JSON</button></div>
           <div class="settings-row danger-row"><div class="settings-symbol">⌫</div><div class="settings-copy"><strong>Clear local data</strong><p>Remove all JobPilot records from this browser. This cannot be undone.</p></div><button class="danger-button" id="clearData">Clear data</button></div>
         </section>
       </section>
 
-      <footer class="footer"><span>JobPilot <b>v0.6</b></span><span>Built for your next opportunity.</span></footer>
+      <footer class="footer"><span>JobPilot <b>v0.7</b></span><span>Built for your next opportunity.</span></footer>
     </main>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="detail-backdrop" id="applicationDetail" hidden>
+    <section class="detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+      <div class="detail-heading"><div><p class="eyebrow">APPLICATION DETAILS</p><h2 id="detailTitle">Job application</h2><p id="detailCompany"></p></div><button class="icon-button" type="button" id="closeDetail" aria-label="Close details">×</button></div>
+      <div id="detailBody" class="detail-body"></div>
+      <div class="detail-actions"><button class="secondary-button" type="button" id="detailCloseBottom">Close</button><button class="secondary-button" type="button" id="detailSave">Save changes</button><button class="primary-button" type="button" id="detailMakeDocuments">Create application documents</button></div>
+    </section>
+  </div>
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
   <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="app.js"></script>
   <script src="features.js"></script>
+  <script src="sync.js"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
-JOBPILOT v0.6 — PERSONAL JOB APPLICATION WORKSPACE
+JOBPILOT v0.7 — PERSONAL JOB APPLICATION WORKSPACE
 ==================================================
 
-This version restores the original v0.4 visual design and extends it with
-English navigation, a CV library, AI document generation, DOCX/PDF export,
-contact-message drafts, follow-up suggestions, and drag-and-drop poster upload.
+This version preserves the original v0.4 visual design and extends it with
+English navigation, an SVG app icon, clickable application detail views, a CV library, AI document generation, professionally styled DOCX/PDF export,
+contact-message drafts, follow-up suggestions, drag-and-drop poster upload, and optional Supabase cross-device sync.
 
 START HERE
 ----------
@@ -29,6 +29,7 @@ FEATURES
   (choose “Save as PDF”). These features require internet access to load the
   document libraries.
 - Email and WhatsApp links open drafts; they do NOT send automatically.
+- Click any application row to open its details and change its status.
 - Existing application tracker and local JSON backup remain in place.
 
 CV LIBRARY
@@ -64,3 +65,53 @@ DATA
 ----
 Job records use the existing JobPilot v0.4 localStorage key to preserve prior
 records in the same browser. Use Export JSON before major changes.
+
+
+SUPABASE CROSS-DEVICE SYNC (OPTIONAL)
+-------------------------------------
+The app remains local-first. Sync is opt-in and requires internet access.
+
+1. Create a free Supabase project at https://supabase.com/ (free-plan limits and
+   terms can change).
+2. In the Supabase Dashboard, open SQL Editor and run supabase-setup.sql from
+   this folder.
+3. In Project Settings / API, copy the Project URL and the publishable key
+   (or legacy anon key). Never use a service-role or secret key in this app.
+4. Open JobPilot Settings on your first device. Enter the URL and publishable
+   key, then press Save connection.
+5. Create an account or sign in with email/password. Supabase may require email
+   confirmation; confirm it before signing in if prompted.
+6. Press Sync now. Open the same app on your other device, enter the same
+   Supabase URL/key, and sign in to the same account.
+7. Keep Export JSON backups before major changes. Use Restore from cloud only
+   when you intentionally want to replace that device's local records.
+
+Sync behavior and boundaries:
+- Application records and uploaded CV-library entries (including uploaded file
+  data) are synchronized in a per-user JSON payload. Very large uploaded files
+  may hit request/browser/database limits; the current app limits individual
+  uploaded CV files to 2.5 MB.
+- AI provider settings and API keys are intentionally not synchronized.
+- Bundled CV/reference PDFs remain part of the app folder and need to exist on
+  each device. Uploaded CV data can sync through the payload.
+- Sync runs after local edits, on manual request, and when the app becomes
+  visible. It is not an offline conflict-resolution system; simultaneous edits
+  on different devices can still overwrite cloud state. For best results, let
+  a sync finish before editing the same application on two devices.
+- The first sync merges application records by ID and keeps the record with
+  the latest updatedAt/createdAt timestamp. Deletions are not represented as
+  tombstones, so a previously synced deleted item could reappear if an older
+  copy is later merged. This is a prototype sync implementation.
+- Authentication and row-level security are configured by the SQL script.
+  Keep your account password private. The project URL and publishable/anon key
+  are designed to be used by browser apps; do not paste a service-role key.
+- Sync has not been tested against your live Supabase project yet. This package
+  contains the client integration and SQL setup, but you must create/configure
+  the project and test sign-in + sync with your own account.
+
+REVIEW UPDATE NOTES
+- Exported documents no longer include JobPilot branding.
+- Cover-letter exports use compact page layout targeting one A4 page. Always check very long drafts before sending.
+- Documents tab now offers document types only.
+- Dashboard JP mark uses icon.svg; application details are editable.
+- Dark mode toggle is available in the top bar.

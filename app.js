@@ -25,6 +25,7 @@
   function persist() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(applications));
+      window.dispatchEvent(new CustomEvent("jobpilot:local-data-changed", { detail: { source: "applications" } }));
       return true;
     } catch (error) {
       showToast("Couldn't save data. Browser storage may be unavailable.");
@@ -86,7 +87,7 @@
     const status = escapeHTML(job.status || "Saved");
     const date = prettyDate(job.updatedAt || job.createdAt);
     return `
-      <article class="app-row">
+      <article class="app-row app-row-clickable" data-open-job="${escapeHTML(job.id)}" tabindex="0" role="button" aria-label="View application details for ${title} at ${company}">
         <div class="company-avatar">${escapeHTML(initials(job.company))}</div>
         <div class="app-info">
           <strong>${title}</strong>
@@ -104,6 +105,48 @@
         </div>
       </article>`;
   }
+
+  function showApplicationDetails(id) {
+    const job = applications.find(item => item.id === id);
+    if (!job) return;
+    const modal = $("#applicationDetail");
+    const input = (name, label, value, type="text", full=false) => `<label class="detail-edit-field ${full?'full':''}"><span>${label}</span>${type==='textarea'?`<textarea name="${name}" rows="3">${escapeHTML(value||"")}</textarea>`:`<input name="${name}" type="${type}" value="${escapeHTML(value||"")}" ${type==='date'?'':''}>`}</label>`;
+    $("#detailTitle").textContent = job.role || "Job application";
+    $("#detailCompany").textContent = [job.company, job.location].filter(Boolean).join(" · ");
+    const body = $("#detailBody");
+    body.innerHTML = `<form id="detailEditForm" class="detail-edit-form">
+      ${input('company','Company',job.company)}${input('role','Job title',job.role)}${input('location','Location',job.location)}
+      <label class="detail-edit-field"><span>Status</span><select name="status">${["Saved","Applied","Interview","Offer","Rejected","Withdrawn"].map(x=>`<option ${x===(job.status||'Saved')?'selected':''}>${x}</option>`).join('')}</select></label>
+      ${input('source','Source',job.source)}${input('deadline','Application deadline',job.deadline,'date')}${input('email','Recruiter email',job.email,'email')}${input('whatsapp','WhatsApp contact',job.whatsapp)}
+      ${input('recruiterName','Recruiter name',job.recruiterName)}${input('interviewDate','Interview date & time',job.interviewDate,'datetime-local')}${input('followUpDate','Follow-up date',job.followUpDate,'date')}${input('nextAction','Next action',job.nextAction)}
+      ${input('conversationNotes','Recruiter conversation notes',job.conversationNotes,'textarea',true)}${input('requirements','Requirements',job.requirements,'textarea',true)}${input('applicationInstructions','Application instructions',job.applicationInstructions,'textarea',true)}${input('description','Job description',job.description,'textarea',true)}
+    </form>`;
+    // datetime-local inputs require a local YYYY-MM-DDTHH:mm value.
+    const dt = body.querySelector('[name="interviewDate"]');
+    if (dt && job.interviewDate) { const d = new Date(job.interviewDate); if (!Number.isNaN(d.getTime())) dt.value = new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); }
+    modal.dataset.jobId = id;
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+    $("#detailSave").onclick = () => {
+      const form = $("#detailEditForm"); if (!form.reportValidity()) return;
+      const data = new FormData(form); const updated = {...job};
+      for (const [key,value] of data.entries()) updated[key] = String(value).trim();
+      updated.updatedAt = new Date().toISOString();
+      applications = applications.map(item => item.id === id ? updated : item);
+      if (!persist()) return;
+      renderAll();
+      $("#detailTitle").textContent = updated.role || "Job application";
+      $("#detailCompany").textContent = [updated.company, updated.location].filter(Boolean).join(" · ");
+      showToast("Application details saved.");
+      showApplicationDetails(id);
+    };
+    $("#detailMakeDocuments").onclick = () => {
+      modal.hidden = true; document.body.classList.remove("modal-open");
+      navigate("documents");
+      setTimeout(() => { const sel=$("#docJobSelect"); if(sel){sel.value=id; sel.dispatchEvent(new Event("change",{bubbles:true}));} }, 50);
+    };
+  }
+  function closeApplicationDetails() { $("#applicationDetail").hidden = true; document.body.classList.remove("modal-open"); }
 
   function renderEmpty(title, detail, action = false) {
     return `<div class="empty-state"><strong>${escapeHTML(title)}</strong>${escapeHTML(detail)}${action ? '<br><br><button class="text-button" data-goto="capture">＋ Add your first job</button>' : ""}</div>`;
@@ -177,7 +220,11 @@
       source: String(data.get("source") || "Job poster"),
       email: String(data.get("email") || "").trim(),
       whatsapp: String(data.get("whatsapp") || "").trim(),
+      recruiterName: String(data.get("recruiterName") || "").trim(),
       deadline: String(data.get("deadline") || ""),
+      interviewDate: String(data.get("interviewDate") || ""),
+      followUpDate: String(data.get("followUpDate") || ""),
+      conversationNotes: String(data.get("conversationNotes") || "").trim(),
       status: String(data.get("status") || "Saved"),
       description: String(data.get("description") || "").trim(),
       requirements: String(data.get("requirements") || "").trim(),
@@ -224,7 +271,7 @@
   function exportData() {
     const backup = {
       app: "JobPilot",
-      version: "0.3",
+      version: "0.7",
       exportedAt: new Date().toISOString(),
       applications
     };
@@ -751,14 +798,43 @@
       const button = event.target.closest("[data-delete-id]");
       if (button) deleteJob(button.dataset.deleteId);
     });
+    const openRowFromEvent = event => {
+      if (event.target.closest("button,select,a,input,textarea,label")) return;
+      const row = event.target.closest("[data-open-job]");
+      if (row) showApplicationDetails(row.dataset.openJob);
+    };
+    [$("#allApplications"), $("#recentList")].forEach(list => {
+      list.addEventListener("click", openRowFromEvent);
+      list.addEventListener("keydown", event => {
+        if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-open-job]")) {
+          event.preventDefault(); showApplicationDetails(event.target.dataset.openJob);
+        }
+      });
+    });
+    $("#closeDetail").addEventListener("click", closeApplicationDetails);
+    $("#detailCloseBottom").addEventListener("click", closeApplicationDetails);
+    $("#applicationDetail").addEventListener("click", event => { if (event.target.id === "applicationDetail") closeApplicationDetails(); });
     document.addEventListener("keydown", event => {
-      if (event.key === "Escape") $("#sidebar").classList.remove("open");
+      if (event.key === "Escape") { $("#sidebar").classList.remove("open"); closeApplicationDetails(); }
     });
   }
+
+  window.JobPilotData = {
+    getApplications: () => applications.map(item => ({ ...item })),
+    setApplications: items => { applications = Array.isArray(items) ? items : []; persist(); renderAll(); },
+    render: renderAll
+  };
 
   function initialize() {
     const now = new Date();
     $("#todayLabel").textContent = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }).toUpperCase();
+    bindEvents();
+    const savedTheme = localStorage.getItem("jobpilot.theme") || "light";
+    document.documentElement.dataset.theme = savedTheme;
+    const themeButton = $("#themeToggle");
+    const updateThemeButton = () => { const dark = document.documentElement.dataset.theme === "dark"; themeButton.textContent = dark ? "☀" : "☾"; themeButton.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode"); themeButton.title = dark ? "Switch to light mode" : "Switch to dark mode"; };
+    themeButton.addEventListener("click", () => { const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = next; localStorage.setItem("jobpilot.theme", next); updateThemeButton(); });
+    updateThemeButton();
     bindEvents();
     renderAll();
   }

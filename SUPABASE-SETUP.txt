@@ -1,0 +1,17 @@
+JOBPILOT v0.7 — SUPABASE QUICK SETUP
+
+1. Create a Supabase project (the free plan is generally enough for a personal prototype; limits may change).
+2. In Supabase > SQL Editor, run the contents of supabase-setup.sql.
+3. In Supabase project settings, copy the Project URL and publishable/anon key.
+   Never use a service_role or secret key in a browser app.
+4. Open JobPilot > Settings > Cross-device sync.
+5. Enter URL + publishable/anon key and choose Save connection.
+6. Create an account or sign in with the same email/password on each device.
+7. Press Sync now on the first device, then sign in and sync on the second.
+
+Data synced: applications and uploaded CV-library data.
+Not synced: AI provider configuration and API keys.
+Use Export JSON before major changes. The current prototype does not provide
+tombstones for deletions or robust conflict resolution for simultaneous edits.
+
+See README.txt for more details.
