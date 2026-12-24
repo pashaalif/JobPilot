@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101828">
-  <title>JobPilot v0.15 — Personal Job Workspace</title>
+  <title>JobPilot v0.16 — Personal Job Workspace</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -14,7 +14,7 @@
       <div class="brand">
         <div class="brand-mark"><img src="icon.svg" alt="" width="27" height="27"></div>
         <div><strong>JobPilot</strong><small>Job search workspace</small></div>
-        <span class="version">v0.15</span>
+        <span class="version">v0.16</span>
       </div>
       <nav class="nav" aria-label="Main navigation">
         <div class="nav-group">
@@ -24,7 +24,7 @@
         <button class="nav-item" data-view="applications"><span>▤</span> Applications</button>
         <div class="nav-group documents-nav-group">
           <div class="nav-parent-row"><button class="nav-item" data-view="documents"><span>✦</span> Documents</button></div>
-          <div class="nav-submenu"><button class="nav-subitem" data-view="documents">Generate Documents</button><button class="nav-subitem" data-view="cv-library">CV Library</button><button class="nav-subitem" data-view="additional-documents">Additional Documents Library</button></div>
+          <div class="nav-submenu"><button class="nav-subitem" data-view="doc-generator">Generate Documents</button><button class="nav-subitem" data-view="cv-library">CV Library</button><button class="nav-subitem" data-view="additional-documents">Additional Documents Library</button></div>
         </div>
         <div class="nav-group communication-nav-group">
           <div class="nav-parent-row"><button class="nav-item" data-view="communications"><span>☏</span> Communication &amp; Preparation</button></div>
@@ -41,6 +41,7 @@
       <button class="storage-indicator" id="storageIndicator" type="button" title="Storage and synchronization status"><span class="status-dot"></span><span id="localDbStatus">Checking local storage…</span><span class="storage-chevron">›</span></button>
     </aside>
 
+    <div class="mobile-backdrop" id="mobileBackdrop" aria-hidden="true"></div>
     <main class="main">
       <header class="topbar">
         <button class="mobile-menu" id="menuToggle" aria-label="Open navigation">☰</button>
@@ -120,6 +121,7 @@
             <p id="extractionNotes"></p>
             <p id="extractionMissing"></p>
           </div>
+          <div class="instagram-import-row"><label for="instagramUrlInput">Import from Instagram / Post URL</label><div><input id="instagramUrlInput" type="url" inputmode="url" placeholder="https://www.instagram.com/p/..." autocomplete="url"><button class="secondary-button" id="importInstagramBtn" type="button">Import post</button></div><small class="field-hint">If Instagram blocks access, paste the caption or screenshot directly above.</small></div>
         </section>
         <form id="jobForm" class="panel job-form">
           <div class="form-section-title"><span>01</span><div><h3>Job details</h3><p>Tell JobPilot what you found.</p></div></div>
@@ -145,7 +147,15 @@
 
 
       <section class="view" id="view-documents">
-        <div class="view-intro"><p class="eyebrow">DOCUMENT WORKSPACE</p><h2>Generated Documents</h2><p>Create and manage application documents using the selected vacancy and CV.</p></div>
+        <div class="view-intro"><p class="eyebrow">DOCUMENT WORKSPACE</p><h2>Documents</h2><p>Choose a workspace for your application documents.</p></div>
+        <section class="panel communication-panel"><div class="communication-tool-grid">
+          <button class="communication-tool" type="button" data-open-view="doc-generator"><span class="communication-tool-icon">✦</span><strong>Generate Documents</strong><small>Create tailored cover letters and CV content.</small><span class="tool-action">Open workspace →</span></button>
+          <button class="communication-tool" type="button" data-open-view="cv-library"><span class="communication-tool-icon">▤</span><strong>CV Library</strong><small>Manage bundled and uploaded CVs.</small><span class="tool-action">Open library →</span></button>
+          <button class="communication-tool" type="button" data-open-view="additional-documents"><span class="communication-tool-icon">▣</span><strong>Additional Documents Library</strong><small>Store SKCK, Ijazah, KTP and certificates, and track expiry dates.</small><span class="tool-action">Open library →</span></button>
+        </div></section>
+      </section>
+      <section class="view" id="view-doc-generator">
+        <div class="view-intro"><p class="eyebrow">DOCUMENT WORKSPACE</p><h2>Generate Documents</h2><p>Create and manage application documents using the selected vacancy and CV.</p></div>
         <section class="panel job-form feature-panel">
           <div class="form-grid">
             <label>Job application<select id="docJobSelect"></select></label>
@@ -157,6 +167,7 @@
           <details class="context-preview" open><summary>AI context preview</summary><pre id="docContextPreview">Choose a job to preview the context used for document generation.</pre></details>
           <label class="full-label">Saved draft versions<select id="docVersions"><option value="current">Current draft</option></select></label>
           <label class="full-label">Generated draft (editable)<textarea id="docOutput" rows="16" placeholder="Choose a job and generate a draft…"></textarea></label>
+          <div class="doc-preview-wrap"><div class="panel-heading"><div><h3>Formatted A4 preview</h3><p>Review the layout before exporting.</p></div></div><div id="docHtmlPreview" class="doc-html-preview" aria-live="polite"><p>Your formatted document preview will appear here.</p></div></div>
           <div class="form-footer feature-actions"><div class="feature-action-left"><button class="secondary-button" id="generateDoc" type="button">✦ Generate with AI</button><button class="secondary-button" id="saveDocDraft" type="button">Save Draft</button><button class="secondary-button" id="copyDoc" type="button">Copy text</button></div><div class="feature-action-right"><button class="secondary-button" id="exportDocx" type="button">Export DOCX</button><button class="primary-button" id="exportPdf" type="button">Export PDF</button></div></div>
           <div id="docStatus" class="ai-status" role="status">Select a vacancy to start. Generated content uses the vacancy language unless overridden.</div>
           <div id="sendActions" class="send-actions" hidden><a id="emailDraftLink" class="primary-button" target="_blank" rel="noopener">Open prefilled email</a><a id="whatsappDraftLink" class="secondary-button" target="_blank" rel="noopener">Open prefilled WhatsApp</a><small>Messages are drafts. Review recipients, message and attachments, then send manually.</small></div>
@@ -298,12 +309,13 @@
               <label class="setting-label" for="aiModel">Model ID</label>
               <input id="aiModel" type="text" value="gemini-3.1-flash-lite" placeholder="gemini-3.1-flash-lite" autocomplete="off" autocapitalize="off" spellcheck="false">
               <small class="field-hint">Use a model ID available to your Google AI Studio account that supports image input. Free-tier availability and limits may change.</small>
-              <div class="key-manager">
-                <div class="key-manager-heading"><strong>Saved API keys</strong><button class="secondary-button" id="addApiKey" type="button">＋ Add key</button></div>
+              <div class="ai-profile-manager"><div class="key-manager-heading"><strong>Saved AI Profiles</strong><div><button class="secondary-button" id="testActiveAIProfile" type="button">Test active profile</button> <button class="secondary-button" id="addAIProfile" type="button">＋ Add profile</button></div></div><div id="aiProfileList" class="ai-profile-list"></div><div class="form-grid ai-profile-editor"><label>Profile name<input id="aiProfileName" maxlength="80" placeholder="Gemini Flash Lite"></label><label>Provider<select id="aiProfileProvider"><option value="gemini">Gemini</option><option value="openai">OpenAI-compatible</option></select></label><label>API base URL<input id="aiProfileBaseUrl" type="url" placeholder="https://openrouter.ai/api/v1"></label><label>Model ID<input id="aiProfileModel" placeholder="provider/model-id"></label><label class="full-label">API key<input id="aiProfileKey" type="password" autocomplete="off" placeholder="Paste API key"></label><div class="full-label"><button class="secondary-button" id="saveAIProfile" type="button">Save profile</button><button class="secondary-button" id="cancelAIProfile" type="button">Cancel edit</button></div></div></div>
+              <details class="legacy-ai-settings"><summary>Legacy API settings (backward compatibility)</summary><div class="key-manager">
+                <div class="key-manager-heading"><strong>Legacy API key editor</strong><button class="secondary-button" id="addApiKey" type="button">＋ Add key</button></div>
                 <div id="apiKeyList" class="api-key-list"></div>
                 <div class="endpoint-actions"><button class="primary-button" id="saveAISettings" type="button">Save AI settings</button><button class="text-button" id="testGemini" type="button">Test Gemini connection</button></div>
                 <small id="aiSettingsStatus" class="field-hint">No API keys saved.</small>
-              </div>
+              </div></details></details>
             </div>
           </div>
           <div class="settings-row sync-settings-row">
@@ -334,10 +346,10 @@
                 <button class="primary-button" id="syncNow" type="button" disabled>Sync now</button>
                 <button class="secondary-button" id="pullCloud" type="button" disabled>Restore from cloud</button>
               </div>
-              <small class="field-hint">First-time setup: create a Supabase project, run the SQL file included with JobPilot v0.15, then save your project URL and publishable key. On first sync, local and cloud application records are merged by ID; newer edits win. Keep a separate JSON backup before using sync.</small>
+              <small class="field-hint">First-time setup: create a Supabase project, run the SQL file included with JobPilot v0.16, then save your project URL and publishable key. On first sync, local and cloud application records are merged by ID; newer edits win. Keep a separate JSON backup before using sync.</small>
             </div>
           </div>
-          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.15 · Personal application workspace</p></div><span class="pill status-saved">v0.15</span></div>
+          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.16 · Personal application workspace</p></div><span class="pill status-saved">v0.16</span></div>
           <div class="settings-row"><div class="settings-symbol">▤</div><div class="settings-copy"><strong>Storage</strong><p>Application records are stored locally first. Connect Supabase in Settings to sync application records and uploaded CV-library data across devices.</p></div></div>
           <div class="settings-row"><div class="settings-symbol">✦</div><div class="settings-copy"><strong>Personal AI connection</strong><p>Direct browser requests may be blocked by provider CORS rules. API keys in browser storage are not encrypted; do not share this profile with keys saved.</p></div><span class="pill pill-muted">Personal use</span></div>
           <div class="settings-row"><div class="settings-symbol">⇩</div><div class="settings-copy"><strong>Export your data</strong><p>Download your application records as a JSON backup.</p></div><button class="secondary-button" id="exportData">Export JSON</button></div>
@@ -346,7 +358,7 @@
         </section>
       </section>
 
-      <footer class="footer"><span>JobPilot <b>v0.15</b></span><span>Built for your next opportunity.</span></footer>
+      <footer class="footer"><span>JobPilot <b>v0.16</b></span><span>Built for your next opportunity.</span></footer>
     </main>
   </div>
 

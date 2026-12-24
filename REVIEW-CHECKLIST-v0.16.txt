@@ -1,0 +1,16 @@
+JOBPILOT v0.16 — REVIEW CHECKLIST
+
+[ ] Open Documents and verify its three workspace cards.
+[ ] Open Generate Documents, CV Library, and Additional Documents Library; confirm no redundant section heading.
+[ ] On mobile, scroll with the topbar visible; test menu open/close and backdrop behavior.
+[ ] Hover/focus the sidebar and confirm its scrollbar appears only while engaged.
+[ ] Verify old Gemini/OpenAI-compatible settings migrate into Saved AI Profiles without losing keys/provider/model IDs.
+[ ] Add, edit, activate, test, and delete profiles; verify fallback after HTTP 400/401/403/429.
+[ ] Try a public Instagram post/reel URL and confirm manual fallback messaging when blocked.
+[ ] Verify synonyms map to canonical Cover letter/CV checklist entries without duplicates.
+[ ] Generate/edit a document and inspect the A4 preview and PDF print output at 100% scale.
+[ ] Confirm email subjects/codes, phone normalization, language-specific cover letter, WhatsApp, and interview prompts.
+[ ] Link an Additional Documents Library file to a required-document checklist entry; add/remove another requirement and replace a poster; confirm the original link persists.
+[ ] Confirm Interview, Deadline, and Follow-up badges on application rows.
+[ ] Verify profile reset works repeatedly without duplicate listeners.
+[ ] Test backup/restore and Supabase sync using a copy of real data before production use.

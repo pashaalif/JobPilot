@@ -1,11 +1,11 @@
-JOBPILOT v0.15 — PERSONAL JOB APPLICATION WORKSPACE
+JOBPILOT v0.16 — PERSONAL JOB APPLICATION WORKSPACE
 ==================================================
 
 This version preserves the original v0.4 visual design and extends it with
 English navigation, an SVG app icon, clickable application detail views, a CV library, AI document generation, professionally styled DOCX/PDF export,
 contact-message drafts, follow-up suggestions, drag-and-drop poster upload, and optional Supabase cross-device sync.
 
-V0.14–V0.15 RELEASE NOTES
+V0.14–V0.16 RELEASE NOTES
 ------------------------
 - v0.14: fixed duplicate settings/poster event bindings, date parsing, text
   line breaks, CV type selector duplication, and shared AI key rotation. Added
@@ -204,3 +204,5 @@ V0.13 FIXES AND VALIDATION NOTES
 IMPORTANT
 ---------
 Make a JSON backup before testing an upgrade with real data. Automated syntax/static checks do not prove live AI generation or Supabase behavior. Test those with your own configured browser and cloud project before relying on them.
+
+- v0.16: added Documents hub, Saved AI Profiles with legacy migration and per-profile fallback, Instagram URL import attempt, formatted A4 preview, improved mobile navigation, canonical required-document mapping, schedule badges, and linked-document preservation.

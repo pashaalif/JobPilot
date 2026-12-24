@@ -1,0 +1,23 @@
+JOBPILOT v0.16 — STATIC VERIFICATION REPORT
+
+Passed:
+- node --check on all root JavaScript files and tests/*.js (zero syntax failures).
+- tests/static-checks.js (baseline structural checks).
+- tests/v0.12-migration-checks.js (legacy migration safeguards).
+- tests/v0.16-static-checks.js (17/17 checks).
+- ZIP integrity verified after packaging.
+- Preserved all nine bundled CV/reference PDFs and required Supabase/icon assets byte-for-byte from v0.15.
+
+v0.16 coverage includes Documents hub routing, mobile backdrop/topbar and hover scrollbar rules, AI Profile migration/fallback structure, Instagram URL import fallbacks, canonical required-document mapping, formatted preview/print auto-fit, prompt upgrades, linked-document preservation, schedule badges, and guarded profile-reset listener.
+
+Historical test notes:
+- tests/v0.13-static-checks.js and tests/v0.14-static-checks.js remain unchanged as requested and include version-specific expectations for their original releases.
+- tests/v0.15-static-checks.js remains unchanged as historical documentation; its exact version assertion and pre-v0.16 reset-listener selector expectations no longer match the new release.
+
+Not verified in this static environment:
+- Live Android/Acode browser interactions and print pagination.
+- Real provider API requests, provider-specific CORS behavior, and account/model availability.
+- Instagram endpoints, which may block requests, throttle, or change formats.
+- Live Supabase synchronization/conflict recovery.
+
+Treat the Instagram feature as a best-effort public-post import with the supplied manual fallback message. Review all AI-generated content before using it.

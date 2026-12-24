@@ -66,7 +66,7 @@
       applications: window.JobPilotData?.getApplications?.() || JSON.parse(localStorage.getItem(APP_KEY) || "[]"),
       extra: extra && typeof extra === "object" ? extra : { uploaded: [] },
       schemaVersion: 2,
-      appVersion: "0.15"
+      appVersion: "0.16"
     };
   }
 
