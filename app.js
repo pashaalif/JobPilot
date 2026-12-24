@@ -1,27 +1,767 @@
-(() => {'use strict';
-const DB='jobpilot.v05.data', SET='jobpilot.v05.settings'; const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-let db=read(DB,{jobs:[],events:[],logs:[]}), settings=read(SET,{provider:'gemini',model:'gemini-2.5-flash-lite',baseUrl:'https://openrouter.ai/api/v1',keys:[],followupDays:7,deadlineDays:2,autoFollowup:true,profile:''}), poster='';
-function read(k,f){try{return JSON.parse(localStorage.getItem(k))||f}catch{return f}} function save(){try{localStorage.setItem(DB,JSON.stringify(db));return true}catch{toast('Penyimpanan penuh atau tidak tersedia.');return false}} function saveSettings(){localStorage.setItem(SET,JSON.stringify(settings))} function id(){return crypto?.randomUUID?.()||'jp-'+Date.now()+'-'+Math.random().toString(36).slice(2)} function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))} function toast(s){let t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),2800)} function date(s){if(!s)return 'Tanpa tanggal';let d=new Date(s.length===10?s+'T12:00:00':s);return isNaN(d)?s:d.toLocaleString('id-ID',{dateStyle:'medium',...(s.length>10?{timeStyle:'short'}:{})})} function val(f,n){return f.elements[n]?.value?.trim()||''} function currentJob(jid){return db.jobs.find(j=>j.id===jid)}
-function go(tab){$$('.page').forEach(p=>p.classList.toggle('active',p.id===tab));$$('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='documents'||tab==='followups')fillJobSelects();window.scrollTo({top:0,behavior:'smooth'})} $$('.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab));$$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
-function fillJobSelects(){['docJob','eventJob','logJob'].forEach(s=>{let el=$('#'+s),old=el.value;el.innerHTML='<option value="">'+(db.jobs.length?'Pilih lowongan':'Belum ada lowongan')+'</option>'+db.jobs.map(j=>`<option value="${esc(j.id)}">${esc(j.role)} — ${esc(j.company)}</option>`).join('');if(db.jobs.some(j=>j.id===old))el.value=old})}
-function statusClass(s){return 'status-'+(s||'').replace(/[^a-zA-Z]/g,'')} function jobCard(j){return `<article class="jobcard"><div class="jobtop"><div><h3>${esc(j.role)}</h3><div class="subline"><b>${esc(j.company)}</b> · ${esc(j.location||'Lokasi belum diisi')} · ${esc(j.workType||'')}</div></div><span class="pill ${statusClass(j.status)}">${esc(j.status)}</span></div><div class="jobmeta">${j.deadline?`<span class="pill">Deadline: ${date(j.deadline)}</span>`:''}${j.source?`<span class="pill">${esc(j.source)}</span>`:''}${j.url?`<a class="pill" href="${esc(j.url)}" target="_blank" rel="noopener">Buka lowongan ↗</a>`:''}</div><div class="jobactions"><button class="btn secondary" data-edit="${j.id}">Edit</button><button class="btn ghost" data-doc="${j.id}">Buat dokumen</button><button class="btn ghost" data-event="${j.id}">Tambah pengingat</button><button class="btn ghost" data-log="${j.id}">Log kontak</button><button class="btn danger" data-delete="${j.id}">Hapus</button></div></article>`}
-function renderJobs(){let q=$('#searchJobs').value.toLowerCase(),st=$('#statusFilter').value,sort=$('#sortJobs').value;let arr=db.jobs.filter(j=>(!st||j.status===st)&&[j.role,j.company,j.location,j.description].join(' ').toLowerCase().includes(q));arr.sort((a,b)=>sort==='company'?a.company.localeCompare(b.company):sort==='deadline'?(a.deadline||'9999').localeCompare(b.deadline||'9999'):(b.updated||'').localeCompare(a.updated||''));$('#jobList').innerHTML=arr.length?arr.map(jobCard).join(''):'<div class="empty">Belum ada lowongan yang cocok. Tambahkan lowongan secara manual atau gunakan ekstraksi AI.</div>';$('#recentJobs').innerHTML=[...db.jobs].sort((a,b)=>(b.updated||'').localeCompare(a.updated||'')).slice(0,4).map(j=>`<div class="rowitem"><div><b>${esc(j.role)} · ${esc(j.company)}</b><p>${esc(j.status)} · diperbarui ${date((j.updated||'').slice(0,10))}</p></div><button class="btn ghost" data-edit="${j.id}">Buka</button></div>`).join('')||'<div class="empty">Belum ada aktivitas.</div>';renderStats();bindJobActions()}
-function renderStats(){let counts=[['Total lowongan',db.jobs.length],['Sudah melamar',db.jobs.filter(j=>['Melamar','Interview','Penawaran','Ditolak'].includes(j.status)).length],['Interview',db.jobs.filter(j=>j.status==='Interview').length],['Tindak lanjut',suggestions().length+db.events.filter(e=>!e.done&&new Date(e.when)>=new Date()).length]];$('#stats').innerHTML=counts.map(([l,n])=>`<div class="stat"><span>${l}</span><strong>${n}</strong></div>`).join('')}
-function bindJobActions(){ $$('[data-edit]').forEach(b=>b.onclick=()=>editJob(b.dataset.edit));$$('[data-delete]').forEach(b=>b.onclick=()=>{let j=currentJob(b.dataset.delete);if(j&&confirm(`Hapus ${j.role} — ${j.company}?`)){db.jobs=db.jobs.filter(x=>x.id!==j.id);db.events=db.events.filter(e=>e.jobId!==j.id);db.logs=db.logs.filter(l=>l.jobId!==j.id);save();render()}});$$('[data-doc]').forEach(b=>b.onclick=()=>{go('documents');fillJobSelects();$('#docJob').value=b.dataset.doc});$$('[data-event]').forEach(b=>b.onclick=()=>{go('followups');fillJobSelects();$('#eventJob').value=b.dataset.event;$('#eventForm').elements.when.value=new Date(Date.now()+86400000).toISOString().slice(0,16);$('#eventForm').elements.title.focus()});$$('[data-log]').forEach(b=>b.onclick=()=>{go('followups');fillJobSelects();$('#logJob').value=b.dataset.log;$('#logForm').scrollIntoView({behavior:'smooth'})}) }
-function editJob(jid){let j=currentJob(jid);if(!j)return;go('capture');let f=$('#jobForm');f.reset();for(let k of ['id','role','company','location','workType','source','url','email','phone','deadline','status','description','requirements','instructions','notes'])if(f.elements[k])f.elements[k].value=j[k]||'';$('#captureTitle').textContent='Edit lowongan';poster=j.poster||'';renderPoster();$('#extractStatus').textContent='';}
-$('#jobForm').onsubmit=e=>{e.preventDefault();let f=e.currentTarget,jid=val(f,'id'),old=currentJob(jid),j={...(old||{}),id:jid||id(),role:val(f,'role'),company:val(f,'company'),location:val(f,'location'),workType:val(f,'workType'),source:val(f,'source'),url:val(f,'url'),email:val(f,'email'),phone:val(f,'phone'),deadline:val(f,'deadline'),status:val(f,'status'),description:val(f,'description'),requirements:val(f,'requirements'),instructions:val(f,'instructions'),notes:val(f,'notes'),poster:poster||old?.poster||'',created:old?.created||new Date().toISOString(),updated:new Date().toISOString()};if(old)db.jobs=db.jobs.map(x=>x.id===jid?j:x);else db.jobs.unshift(j);save();f.reset();poster='';$('#captureTitle').textContent='Tambah lowongan';renderPoster();render();go('jobs');toast('Lowongan tersimpan.')};$('#resetJob').onclick=()=>{if(confirm('Bersihkan formulir?')){$('#jobForm').reset();poster='';renderPoster();$('#captureTitle').textContent='Tambah lowongan'}};
-function render(){renderJobs();renderEvents();renderLogs();fillJobSelects();renderDashboard()} $('#searchJobs').oninput=renderJobs;$('#statusFilter').onchange=renderJobs;$('#sortJobs').onchange=renderJobs;
-function suggestions(){let out=[],now=new Date(),fd=Number(settings.followupDays)||7,dd=Number(settings.deadlineDays)||2;db.jobs.forEach(j=>{if(j.deadline&&!['Ditolak','Ditarik','Penawaran'].includes(j.status)){let days=(new Date(j.deadline+'T12:00:00')-now)/86400000;if(days>=0&&days<=dd)out.push({key:'deadline-'+j.id,title:'Deadline: '+j.role,detail:j.company+' · '+Math.ceil(days)+' hari lagi',jobId:j.id,when:j.deadline,kind:'Deadline'})}if(settings.autoFollowup&&['Melamar','Siap melamar'].includes(j.status)){let d=new Date(j.updated||j.created),days=(now-d)/86400000;if(j.status==='Melamar'&&days>=fd)out.push({key:'follow-'+j.id,title:'Pertimbangkan follow-up: '+j.role,detail:j.company+' · melamar '+Math.floor(days)+' hari lalu',jobId:j.id,when:new Date().toISOString(),kind:'Saran'})}});return out}
-function renderDashboard(){let items=[...db.events.filter(e=>!e.done&&new Date(e.when)>=new Date()).map(e=>({title:e.title,detail:(currentJob(e.jobId)?.company||'Umum')+' · '+date(e.when),when:e.when,jobId:e.jobId,kind:e.type,eventId:e.id})),...suggestions()].sort((a,b)=>String(a.when).localeCompare(String(b.when))).slice(0,8);$('#nextActions').innerHTML=items.map(x=>`<div class="rowitem"><div><b>${esc(x.title)}</b><p>${esc(x.detail)}</p><span class="pill">${esc(x.kind)}</span></div>${x.jobId?`<button class="btn ghost" data-openjob="${x.jobId}">Buka</button>`:''}</div>`).join('')||'<div class="empty">Belum ada tindakan dekat. Tambahkan pengingat interview atau follow-up.</div>';$('#automationSummary').innerHTML=`<div class="rowitem"><div><b>${suggestions().length} saran otomatis</b><p>JobPilot memeriksa lamaran yang perlu follow-up dan deadline saat aplikasi dibuka.</p></div><button class="btn secondary" data-go="followups">Kelola pengingat</button></div><div class="rowitem"><div><b>${db.events.filter(e=>!e.done).length} pengingat belum selesai</b><p>Gunakan ekspor kalender untuk menambah agenda ke kalender perangkat.</p></div><button class="btn ghost" id="dashCalendar">Ekspor .ics</button></div>`;$$('[data-openjob]').forEach(b=>b.onclick=()=>editJob(b.dataset.openjob));$('#dashCalendar').onclick=exportICS;renderStats()}
-function renderEvents(){let es=[...db.events].sort((a,b)=>a.when.localeCompare(b.when));$('#eventList').innerHTML=es.map(e=>`<div class="rowitem"><div><b>${esc(e.title)}</b><p>${esc(currentJob(e.jobId)?.role||'Umum')} · ${date(e.when)} · ${esc(e.contact||e.type)}</p>${e.notes?`<p>${esc(e.notes)}</p>`:''}<span class="pill">${esc(e.type)}${e.done?' · Selesai':''}</span></div><div class="inline"><button class="btn secondary" data-done="${e.id}">${e.done?'Batalkan':'Selesai'}</button><button class="btn danger" data-eventdelete="${e.id}">Hapus</button></div></div>`).join('')||'<div class="empty">Belum ada jadwal. Tambahkan interview, deadline, atau follow-up.</div>';$$('[data-done]').forEach(b=>b.onclick=()=>{let e=db.events.find(x=>x.id===b.dataset.done);e.done=!e.done;save();render()});$$('[data-eventdelete]').forEach(b=>b.onclick=()=>{db.events=db.events.filter(e=>e.id!==b.dataset.eventdelete);save();render()})}
-$('#eventForm').onsubmit=e=>{e.preventDefault();let f=e.currentTarget;db.events.push({id:id(),jobId:val(f,'jobId'),type:val(f,'type'),when:val(f,'when'),title:val(f,'title'),notes:val(f,'notes'),contact:val(f,'contact'),done:false});save();f.reset();render();toast('Pengingat disimpan.')};$('#logForm').onsubmit=e=>{e.preventDefault();let f=e.currentTarget;db.logs.unshift({id:id(),jobId:val(f,'jobId'),contact:val(f,'contact'),channel:val(f,'channel'),date:val(f,'date')||new Date().toISOString().slice(0,10),message:val(f,'message')});save();f.reset();render();toast('Catatan komunikasi ditambahkan.')};function renderLogs(){$('#logList').innerHTML=db.logs.map(l=>`<div class="rowitem"><div><b>${esc(l.contact||'Kontak')} · ${esc(l.channel)}</b><p>${esc(currentJob(l.jobId)?.role||'Umum')} · ${date(l.date)}</p><p>${esc(l.message)}</p></div><button class="btn danger" data-logdelete="${l.id}">Hapus</button></div>`).join('')||'<div class="empty">Belum ada catatan percakapan.</div>';$$('[data-logdelete]').forEach(b=>b.onclick=()=>{db.logs=db.logs.filter(l=>l.id!==b.dataset.logdelete);save();renderLogs()})}
-function renderPoster(){let p=$('#posterPreview');p.innerHTML=poster?`<img src="${poster}" alt="Poster lowongan"> <button type="button" class="smallbutton" id="removePoster">Hapus gambar</button>`:'';if($('#removePoster'))$('#removePoster').onclick=()=>{poster='';renderPoster()}} function fileToData(file){return new Promise((res,rej)=>{if(file.size>8*1024*1024)return rej(Error('Ukuran gambar maksimal 8 MB.'));let r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file)})} $('#posterFile').onchange=async e=>{try{poster=await fileToData(e.target.files[0]);renderPoster()}catch(err){toast(err.message)}};document.addEventListener('paste',async e=>{if(!$('#capture').classList.contains('active'))return;let item=[...(e.clipboardData?.items||[])].find(x=>x.type.startsWith('image/'));if(item){try{poster=await fileToData(item.getAsFile());renderPoster();toast('Gambar dari clipboard ditempel.')}catch(err){toast(err.message)}}});
-function getKey(){return settings.keys.find(k=>k.active&&k.value)?.value||settings.keys.find(k=>k.value)?.value||''} async function callAI(prompt,imageData=''){let key=getKey();if(!key)throw Error('Tambahkan API key di Pengaturan terlebih dahulu.');let model=settings.model||'gemini-2.5-flash-lite';if(settings.provider==='gemini'){let parts=[{text:prompt}];if(imageData){let [head,data]=imageData.split(',');parts.push({inline_data:{mime_type:head.match(/data:(.*?);/)?.[1]||'image/jpeg',data}})}let r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts}],generationConfig:{temperature:.35}})});let j=await r.json();if(!r.ok)throw Error(j.error?.message||`Gemini error ${r.status}`);return j.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('\n')||'AI tidak mengembalikan teks.'}
-let base=(settings.baseUrl||'https://openrouter.ai/api/v1').replace(/\/$/,'');let content=[{type:'text',text:prompt}];if(imageData)content.push({type:'image_url',image_url:{url:imageData}});let r=await fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,messages:[{role:'user',content}],temperature:.35})});let j=await r.json();if(!r.ok)throw Error(j.error?.message||`API error ${r.status}`);return j.choices?.[0]?.message?.content||'AI tidak mengembalikan teks.'}
-$('#extractBtn').onclick=async()=>{let f=$('#jobForm');let desc=val(f,'description');if(!poster&&!desc){toast('Unggah poster atau tempel teks lowongan dulu.');return}$('#extractBtn').disabled=true;$('#extractStatus').textContent='Sedang membaca lowongan…';try{let prompt=`Ekstrak informasi lowongan dari gambar/teks berikut. Jawab HANYA JSON valid dengan keys role, company, location, workType, source, url, email, phone, deadline (YYYY-MM-DD jika jelas), description, requirements, instructions. Gunakan string untuk semua nilai, kosongkan jika tidak diketahui. Jangan menebak informasi yang tidak ada. Teks yang tersedia:\n${desc}`;let raw=await callAI(prompt,poster);let clean=raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');let data=JSON.parse(clean.slice(clean.indexOf('{'),clean.lastIndexOf('}')+1));for(let k of ['role','company','location','workType','source','url','email','phone','deadline','description','requirements','instructions'])if(data[k]&&f.elements[k])f.elements[k].value=data[k];$('#extractStatus').textContent='Hasil diisi. Periksa lalu simpan.';toast('Ekstraksi selesai; cek kembali semua field.')}catch(err){$('#extractStatus').textContent='Gagal: '+err.message;toast('Ekstraksi gagal. Periksa koneksi, key, model, atau CORS.')}finally{$('#extractBtn').disabled=false}};
-const docPrompts={cv:'Buat draf konten CV yang ditargetkan untuk lowongan ini. Susun ringkasan profil, skill relevan, dan bullet pengalaman/proyek berdasarkan profil pengguna. Jangan mengarang pengalaman, angka, sertifikat, atau kemampuan; tandai informasi yang perlu dilengkapi dengan [ISI].',cover:'Tulis surat lamaran kerja Bahasa Indonesia yang profesional dan natural, spesifik pada lowongan, dengan informasi dari profil asli pengguna saja. Jangan mengarang pengalaman. Tandai kekurangan informasi dengan [ISI].',email:'Tulis email lamaran singkat dalam Bahasa Indonesia, termasuk subjek email bila instruksi lowongan memintanya, salam, isi, daftar lampiran yang relevan, dan penutup.',interview:'Buat 8 pertanyaan interview yang mungkin ditanyakan untuk posisi ini, alasan singkat, dan contoh kerangka jawaban yang hanya memakai fakta dari profil pengguna. Tandai bagian yang perlu dipersonalisasi.',followup:'Tulis pesan follow-up yang sopan, singkat, tidak memaksa, berdasarkan lowongan dan status lamaran. Berikan versi email dan WhatsApp jika sesuai.'};$('#generateDoc').onclick=async()=>{let j=currentJob($('#docJob').value);if(!j){toast('Pilih lowongan terlebih dahulu.');return}let profile=$('#profile').value.trim()||settings.profile||'';if(!profile&&$('#docType').value!=='followup'){toast('Isi profil/pengalaman asli agar AI tidak mengarang.');return}let type=$('#docType').value;$('#generateDoc').disabled=true;$('#docStatus').textContent='Membuat draf…';try{let p=`Kamu asisten karier yang teliti. Bahasa: Indonesia. ${docPrompts[type]}\n\nDATA LOWONGAN:\n${JSON.stringify({role:j.role,company:j.company,location:j.location,description:j.description,requirements:j.requirements,instructions:j.instructions,status:j.status,email:j.email})}\n\nPROFIL PENGGUNA (sumber fakta; jangan menambah fakta di luar ini):\n${profile}\n\nKONTEKS TAMBAHAN:\n${$('#docNotes').value}\n\nBeri hasil siap diedit, jangan mengklaim hasil ini sudah diverifikasi.`;$('#docOutput').value=await callAI(p);$('#docStatus').textContent='Draf selesai. Verifikasi fakta dan edit sebelum dipakai.';toast('Draf dokumen dibuat.')}catch(err){$('#docStatus').textContent='Gagal: '+err.message;toast('Gagal membuat dokumen.')}finally{$('#generateDoc').disabled=false}};$('#copyDoc').onclick=async()=>{try{await navigator.clipboard.writeText($('#docOutput').value);toast('Hasil disalin.')}catch{ $('#docOutput').select();toast('Pilih lalu salin teks secara manual.')}};$('#downloadDoc').onclick=()=>download('jobpilot-dokumen.txt',$('#docOutput').value,'text/plain;charset=utf-8');
-function renderKeys(){$('#keyList').innerHTML=settings.keys.map(k=>`<div class="keyrow"><span class="keylabel">${esc(k.label)} ${k.active?'<span class="pill">Aktif</span>':''}</span><input type="password" data-keyvalue="${k.id}" value="${esc(k.value)}" autocomplete="off"><button class="btn ghost" data-keyactive="${k.id}">Pilih</button><button class="btn danger" data-keyremove="${k.id}">Hapus</button></div>`).join('')||'<p class="hint">Belum ada API key.</p>';$$('[data-keyvalue]').forEach(el=>el.onchange=()=>{let k=settings.keys.find(k=>k.id===el.dataset.keyvalue);if(k)k.value=el.value});$$('[data-keyactive]').forEach(b=>b.onclick=()=>{settings.keys.forEach(k=>k.active=k.id===b.dataset.keyactive);renderKeys()});$$('[data-keyremove]').forEach(b=>b.onclick=()=>{settings.keys=settings.keys.filter(k=>k.id!==b.dataset.keyremove);renderKeys()})}function loadSettingsUI(){$('#aiProvider').value=settings.provider;$('#aiModel').value=settings.model;$('#aiBaseUrl').value=settings.baseUrl;$('#followupDays').value=settings.followupDays;$('#deadlineDays').value=settings.deadlineDays;$('#autoFollowup').checked=settings.autoFollowup;renderKeys()}$('#addKey').onclick=()=>{let label=$('#newKeyLabel').value.trim()||`Key ${settings.keys.length+1}`,value=$('#newKeyValue').value.trim();if(!value){toast('Masukkan API key.');return}settings.keys.forEach(k=>k.active=false);settings.keys.push({id:id(),label,value,active:true});$('#newKeyLabel').value='';$('#newKeyValue').value='';renderKeys();toast('Key ditambahkan. Tekan Simpan pengaturan.')};$('#saveSettings').onclick=()=>{settings.provider=$('#aiProvider').value;settings.model=$('#aiModel').value.trim()||'gemini-2.5-flash-lite';settings.baseUrl=$('#aiBaseUrl').value.trim()||'https://openrouter.ai/api/v1';saveSettings();$('#settingsStatus').textContent='Pengaturan tersimpan di browser.';toast('Pengaturan AI tersimpan.')};$('#saveRules').onclick=()=>{settings.followupDays=Math.max(1,Math.min(60,Number($('#followupDays').value)||7));settings.deadlineDays=Math.max(0,Math.min(14,Number($('#deadlineDays').value)||0));settings.autoFollowup=$('#autoFollowup').checked;saveSettings();render();toast('Aturan pengingat tersimpan.')};$('#testAI').onclick=async()=>{let old=$('#settingsStatus').textContent;$('#settingsStatus').textContent='Menguji…';try{let r=await callAI('Balas hanya: JobPilot AI connected.');$('#settingsStatus').textContent='Berhasil: '+r.slice(0,100)}catch(e){$('#settingsStatus').textContent='Gagal: '+e.message}};
-function download(name,data,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}function backup(){download('jobpilot-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({version:'0.5',exportedAt:new Date().toISOString(),db,settings:{...settings,keys:settings.keys.map(k=>({...k,value:'REDACTED'}))}},null,2),'application/json')}$('#exportBtn').onclick=backup;$('#exportBtn2').onclick=backup;$('#importBtn').onclick=()=>$('#importFile').click();$('#importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!x.db||!Array.isArray(x.db.jobs))throw Error('Format backup tidak dikenali.');if(confirm(`Pulihkan ${x.db.jobs.length} lowongan? Data saat ini akan diganti.`)){db={jobs:x.db.jobs||[],events:x.db.events||[],logs:x.db.logs||[]};save();render();toast('Backup dipulihkan. API key tidak dipulihkan dari backup.')}}catch(err){toast(err.message)}e.target.value=''};$('#clearAll').onclick=()=>{if(confirm('Hapus semua lowongan, pengingat, dan log dari browser ini?')){db={jobs:[],events:[],logs:[]};save();render();toast('Data lokal dihapus.')}};
-function exportICS(){let events=db.events.filter(e=>!e.done&&e.when).map(e=>{let d=new Date(e.when),stamp=d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');return `BEGIN:VEVENT\nUID:${e.id}@jobpilot.local\nDTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'')}\nDTSTART:${stamp}\nSUMMARY:${(e.title||'JobPilot').replace(/[;,\\]/g,' ')}\nDESCRIPTION:${((e.notes||'')+' '+(currentJob(e.jobId)?.company||'')).replace(/[;,\\]/g,' ')}\nEND:VEVENT`});let ics='BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//JobPilot//ID\n'+events.join('\n')+'\nEND:VCALENDAR';download('jobpilot-agenda.ics',ics,'text/calendar;charset=utf-8')}$('#calendarExport').onclick=exportICS;
-loadSettingsUI();render();
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "jobpilot.v02.applications";
+  const AI_SETTINGS_KEY = "jobpilot.v03.geminiSettings";
+  const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+  let selectedPosterDataUrl = "";
+  const views = ["dashboard", "applications", "capture", "documents", "cv-library", "followups", "settings"];
+  let applications = loadApplications();
+  let toastTimer;
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+  function loadApplications() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch (error) {
+      console.warn("Could not read JobPilot data:", error);
+      return [];
+    }
+  }
+
+  function persist() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(applications));
+      return true;
+    } catch (error) {
+      showToast("Couldn't save data. Browser storage may be unavailable.");
+      console.error(error);
+      return false;
+    }
+  }
+
+  function makeId() {
+    return (crypto && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `job-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+
+  function escapeHTML(value = "") {
+    return String(value).replace(/[&<>"']/g, char => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+  }
+
+  function initials(name) {
+    return String(name || "?").trim().split(/\s+/).slice(0, 2).map(word => word[0] || "").join("").toUpperCase();
+  }
+
+  function prettyDate(dateString) {
+    if (!dateString) return "Not dated";
+    const date = new Date(`${dateString}T12:00:00`);
+    if (Number.isNaN(date.getTime())) return "Not dated";
+    return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function showToast(message) {
+    const toast = $("#toast");
+    toast.textContent = message;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+  }
+
+  function navigate(view) {
+    if (!views.includes(view)) return;
+    $$(".view").forEach(section => section.classList.toggle("active", section.id === `view-${view}`));
+    $$(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+    const titles = { dashboard: "Dashboard", applications: "Applications", capture: "Add a job", documents: "Documents", "cv-library": "CV library", followups: "Follow-ups", settings: "Settings" };
+    $("#pageTitle").textContent = titles[view];
+    $("#sidebar").classList.remove("open");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (view === "applications") renderApplications();
+  }
+
+  function statusClass(status) {
+    return `status-${String(status || "saved").toLowerCase().replace(/[^a-z]+/g, "-")}`;
+  }
+
+  function renderRow(job, compact = false) {
+    const title = escapeHTML(job.role);
+    const company = escapeHTML(job.company);
+    const location = escapeHTML(job.location || "Location not specified");
+    const status = escapeHTML(job.status || "Saved");
+    const date = prettyDate(job.updatedAt || job.createdAt);
+    return `
+      <article class="app-row">
+        <div class="company-avatar">${escapeHTML(initials(job.company))}</div>
+        <div class="app-info">
+          <strong>${title}</strong>
+          <small>${company} · ${location}</small>
+        </div>
+        <div class="app-side">
+          <span class="status-pill ${statusClass(status)}">${status}</span>
+          <span class="row-date">${date}</span>
+          ${compact ? "" : `<div class="row-actions">
+            <select aria-label="Change status for ${title}" data-status-id="${escapeHTML(job.id)}">
+              ${["Saved", "Applied", "Interview", "Offer", "Rejected", "Withdrawn"].map(option => `<option ${option === status ? "selected" : ""}>${option}</option>`).join("")}
+            </select>
+            <button type="button" data-delete-id="${escapeHTML(job.id)}" aria-label="Delete ${title}" title="Delete application">×</button>
+          </div>`}
+        </div>
+      </article>`;
+  }
+
+  function renderEmpty(title, detail, action = false) {
+    return `<div class="empty-state"><strong>${escapeHTML(title)}</strong>${escapeHTML(detail)}${action ? '<br><br><button class="text-button" data-goto="capture">＋ Add your first job</button>' : ""}</div>`;
+  }
+
+  function renderDashboard() {
+    const total = applications.length;
+    const progress = applications.filter(job => ["Saved", "Applied"].includes(job.status)).length;
+    const interviews = applications.filter(job => job.status === "Interview").length;
+    const offers = applications.filter(job => job.status === "Offer").length;
+    $("#statTotal").textContent = total;
+    $("#statProgress").textContent = progress;
+    $("#statInterviews").textContent = interviews;
+    $("#statOffers").textContent = offers;
+
+    const recent = [...applications].sort((a, b) => (b.updatedAt || b.createdAt || "").localeCompare(a.updatedAt || a.createdAt || "")).slice(0, 5);
+    $("#recentList").innerHTML = recent.length
+      ? recent.map(job => renderRow(job, true)).join("")
+      : renderEmpty("Your job search starts here", "Add a vacancy to create your first application record.", true);
+  }
+
+  function renderApplications() {
+    const query = ($("#searchInput").value || "").trim().toLowerCase();
+    const status = $("#statusFilter").value;
+    const filtered = [...applications]
+      .filter(job => status === "all" || job.status === status)
+      .filter(job => [job.company, job.role, job.location, job.description].some(value => String(value || "").toLowerCase().includes(query)))
+      .sort((a, b) => (b.updatedAt || b.createdAt || "").localeCompare(a.updatedAt || a.createdAt || ""));
+    $("#resultCount").textContent = `${filtered.length} ${filtered.length === 1 ? "opportunity" : "opportunities"}`;
+    $("#allApplications").innerHTML = filtered.length
+      ? filtered.map(job => renderRow(job, false)).join("")
+      : renderEmpty(applications.length ? "No matching applications" : "No applications yet", applications.length ? "Try another search or status filter." : "Capture your first job to start tracking it.", !applications.length);
+  }
+
+  function renderAll() {
+    renderDashboard();
+    renderApplications();
+  }
+
+  function resetForm() {
+    $("#jobForm").reset();
+    $("#jobForm").elements.status.value = "Saved";
+    clearPoster(false);
+    $("#extractionReview").hidden = true;
+    setAIStatus("Add a Gemini API key in Settings before using extraction.", "info");
+  }
+
+  function openCapture() {
+    resetForm();
+    navigate("capture");
+    setTimeout(() => $("#jobForm").elements.company.focus(), 100);
+  }
+
+  function saveJob(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const company = String(data.get("company") || "").trim();
+    const role = String(data.get("role") || "").trim();
+    if (!company || !role) {
+      showToast("Company name and job title are required.");
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const job = {
+      id: makeId(),
+      company,
+      role,
+      location: String(data.get("location") || "").trim(),
+      source: String(data.get("source") || "Job poster"),
+      email: String(data.get("email") || "").trim(),
+      whatsapp: String(data.get("whatsapp") || "").trim(),
+      deadline: String(data.get("deadline") || ""),
+      status: String(data.get("status") || "Saved"),
+      description: String(data.get("description") || "").trim(),
+      requirements: String(data.get("requirements") || "").trim(),
+      applicationInstructions: String(data.get("applicationInstructions") || "").trim(),
+      nextAction: String(data.get("nextAction") || "").trim(),
+      createdAt: now,
+      updatedAt: now
+    };
+
+    applications.unshift(job);
+    if (persist()) {
+      renderAll();
+      resetForm();
+      navigate("applications");
+      showToast("Job saved to JobPilot.");
+    } else {
+      applications = applications.filter(item => item.id !== job.id);
+      renderAll();
+    }
+  }
+
+  function updateStatus(id, status) {
+    const job = applications.find(item => item.id === id);
+    if (!job) return;
+    job.status = status;
+    job.updatedAt = new Date().toISOString();
+    if (persist()) {
+      renderAll();
+      showToast(`Status updated to ${status}.`);
+    }
+  }
+
+  function deleteJob(id) {
+    const job = applications.find(item => item.id === id);
+    if (!job) return;
+    if (!window.confirm(`Delete the application for "${job.role}" at "${job.company}"? This cannot be undone.`)) return;
+    applications = applications.filter(item => item.id !== id);
+    if (persist()) {
+      renderAll();
+      showToast("Application deleted.");
+    }
+  }
+
+  function exportData() {
+    const backup = {
+      app: "JobPilot",
+      version: "0.3",
+      exportedAt: new Date().toISOString(),
+      applications
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `jobpilot-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast("Your JSON backup is ready.");
+  }
+
+  function clearData() {
+    if (!applications.length) {
+      showToast("There is no local data to clear.");
+      return;
+    }
+    const confirmed = window.confirm("Permanently delete all JobPilot applications saved in this browser? Export a backup first if you need one.");
+    if (!confirmed) return;
+    applications = [];
+    if (persist()) {
+      renderAll();
+      showToast("Local JobPilot data cleared.");
+    }
+  }
+
+
+  function getAISettings() {
+    try {
+      const value = JSON.parse(localStorage.getItem(AI_SETTINGS_KEY) || "{}");
+      return {
+        provider: value.provider === "openai" ? "openai" : "gemini",
+        baseUrl: typeof value.baseUrl === "string" ? value.baseUrl : "https://openrouter.ai/api/v1",
+        model: typeof value.model === "string" && value.model.trim() ? (value.model.trim() === "gemini-2.5-flash-lite" ? "gemini-3.1-flash-lite" : value.model.trim()) : "gemini-3.1-flash-lite",
+        activeKeyId: value.activeKeyId || "",
+        keys: Array.isArray(value.keys) ? value.keys : []
+      };
+    } catch {
+      return { provider: "gemini", baseUrl: "https://openrouter.ai/api/v1", model: "gemini-3.1-flash-lite", activeKeyId: "", keys: [] };
+    }
+  }
+
+  function saveAISettings(silent = false) {
+    const provider = $("#aiProvider") ? $("#aiProvider").value : "gemini";
+    const baseUrl = (($("#aiBaseUrl") && $("#aiBaseUrl").value) || "https://openrouter.ai/api/v1").trim().replace(/\/+$/, "");
+    const model = ($("#aiModel").value || "").trim();
+    if (!model) {
+      $("#aiSettingsStatus").textContent = "Enter a model ID.";
+      return false;
+    }
+    if (provider === "openai" && !/^https?:\/\//i.test(baseUrl)) {
+      $("#aiSettingsStatus").textContent = "Enter a valid API base URL.";
+      return false;
+    }
+
+    const cards = $$(".api-key-card");
+    const keys = cards.map(card => ({
+      id: card.dataset.keyId,
+      label: ($('[data-key-label]', card).value || "").trim() || "Gemini key",
+      key: ($('[data-key-value]', card).value || "").trim(),
+      active: $('[data-key-active]', card).checked
+    })).filter(item => item.key);
+
+    if (keys.length && !keys.some(item => item.active)) keys[0].active = true;
+    const active = keys.find(item => item.active);
+    const settings = { provider, baseUrl, model, keys, activeKeyId: active ? active.id : "" };
+
+    try {
+      localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(settings));
+      $("#aiSettingsStatus").textContent = keys.length
+        ? `${keys.length} API key${keys.length === 1 ? "" : "s"} saved in this browser.`
+        : "No API keys saved. Add a key to enable extraction.";
+      if (!silent) showToast("Gemini settings saved.");
+      setAIStatus(keys.length
+        ? `Gemini configured with ${keys.length} saved key${keys.length === 1 ? "" : "s"}.`
+        : "Add a Gemini API key in Settings before using extraction.", "info");
+      return true;
+    } catch (error) {
+      $("#aiSettingsStatus").textContent = "Could not save settings. Browser storage may be full.";
+      return false;
+    }
+  }
+
+  function renderKeyCards(keys = []) {
+    const container = $("#apiKeyList");
+    container.innerHTML = "";
+    if (!keys.length) {
+      container.innerHTML = '<div class="key-empty">No keys added yet. Tap “Add key” to start.</div>';
+      return;
+    }
+    keys.forEach((item, index) => {
+      const card = document.createElement("div");
+      card.className = "api-key-card";
+      card.dataset.keyId = item.id || `key-${Date.now()}-${index}`;
+      card.innerHTML = `
+        <label>Key label
+          <input type="text" data-key-label maxlength="60" placeholder="e.g. Main key" autocomplete="off">
+        </label>
+        <label>Google AI Studio API key
+          <input type="password" data-key-value autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste API key here">
+        </label>
+        <div class="key-card-actions">
+          <label><input type="radio" name="activeGeminiKey" data-key-active> Use first</label>
+          <button type="button" class="key-remove">Remove key</button>
+        </div>`;
+      $('[data-key-label]', card).value = item.label || `Key ${index + 1}`;
+      $('[data-key-value]', card).value = item.key || "";
+      $('[data-key-active]', card).checked = Boolean(item.active) || (!keys.some(key => key.active) && index === 0);
+      $('[data-key-active]', card).setAttribute("aria-label", "Select active API key");
+      $('[data-key-active]', card).addEventListener("change", () => {
+        $$(".api-key-card [data-key-active]").forEach(radio => { radio.checked = radio === $('[data-key-active]', card); });
+      });
+      $(".key-remove", card).addEventListener("click", () => {
+        card.remove();
+        if (!$("#apiKeyList").querySelector(".api-key-card")) {
+          $("#apiKeyList").innerHTML = '<div class="key-empty">No keys added yet. Tap “Add key” to start.</div>';
+        }
+        saveAISettings(true);
+      });
+      container.appendChild(card);
+    });
+  }
+
+  function addKeyCard(item = {}) {
+    const existing = $$(".api-key-card").map(card => ({
+      id: card.dataset.keyId,
+      label: $('[data-key-label]', card).value,
+      key: $('[data-key-value]', card).value,
+      active: $('[data-key-active]', card).checked
+    }));
+    existing.push({
+      id: item.id || `key-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      label: item.label || `Key ${existing.length + 1}`,
+      key: item.key || "",
+      active: item.active || existing.length === 0
+    });
+    renderKeyCards(existing);
+    const last = $("#apiKeyList").lastElementChild;
+    if (last) $('[data-key-value]', last)?.focus();
+  }
+
+  async function callGeminiWithKeyRotation(settings, dataUrl) {
+    const configured = settings.keys.filter(item => item && item.key && item.key.trim());
+    const activeIndex = Math.max(0, configured.findIndex(item => item.id === settings.activeKeyId || item.active));
+    const ordered = configured.slice(activeIndex).concat(configured.slice(0, activeIndex));
+    let lastError = "Gemini request failed.";
+    const imageMatch = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([\s\S]+)$/i);
+    if (!imageMatch) throw new Error("The selected image format is not supported. Try JPG, PNG, or WEBP.");
+    const mimeType = imageMatch[1].toLowerCase() === "image/jpg" ? "image/jpeg" : imageMatch[1].toLowerCase();
+    const base64 = imageMatch[2];
+
+    for (let i = 0; i < ordered.length; i++) {
+      const keyItem = ordered[i];
+      try {
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": keyItem.key
+            },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: `Read this job vacancy poster and extract the details. Return only a valid JSON object with fields: company, role, location, email, whatsapp, deadline, source, description, requirements, applicationInstructions, nextAction, notes, missingFields. Use strings for single-value fields, arrays of strings for requirements, applicationInstructions and missingFields. Do not invent information. Use empty strings for unknown single-value fields. Set source to "Job poster". Detect the vacancy language and return it in vacancyLanguage as "en" or "id". Keep extracted description and requirements in the original vacancy language. Write notes in English. Do not invent missing information.` },
+                  { inlineData: { mimeType, data: base64 } }
+                ]
+              }],
+              generationConfig: {
+                temperature: 0.1,
+                maxOutputTokens: 1800,
+                responseMimeType: "application/json"
+              }
+            })
+          }
+        );
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          lastError = payload?.error?.message || `Gemini returned HTTP ${response.status}.`;
+          // Try another saved key for quota/rate-limit/auth errors.
+          if ([400, 401, 403, 429].includes(response.status) && i < ordered.length - 1) continue;
+          throw new Error(lastError);
+        }
+        const contentParts = payload?.candidates?.[0]?.content?.parts || [];
+        const text = contentParts.map(part => part.text || "").join("\n").trim();
+        if (!text) throw new Error("Gemini returned no text. Check model access and try again.");
+        const data = extractJSON(text);
+        // Remember which key succeeded as the active key for the next request.
+        const updated = getAISettings();
+        updated.activeKeyId = keyItem.id;
+        updated.keys = updated.keys.map(item => ({ ...item, active: item.id === keyItem.id }));
+        localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(updated));
+        return data;
+      } catch (error) {
+        lastError = error.message || lastError;
+        if (i === ordered.length - 1) throw new Error(lastError);
+      }
+    }
+    throw new Error(lastError);
+  }
+
+  async function testGemini() {
+    if (!saveAISettings(true)) return;
+    const settings = getAISettings();
+    const key = settings.keys.find(item => item.id === settings.activeKeyId) || settings.keys[0];
+    if (!key) {
+      $("#aiSettingsStatus").textContent = "Add and save at least one API key first.";
+      return;
+    }
+    $("#aiSettingsStatus").textContent = "Testing connection…";
+    try {
+      let response;
+      if (settings.provider === "openai") {
+        const root = settings.baseUrl.replace(/\/+$/, "");
+        response = await fetch(`${root}/chat/completions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key.key}` },
+          body: JSON.stringify({ model: settings.model, messages: [{ role: "user", content: 'Reply only "OK".' }], max_tokens: 8 })
+        });
+      } else {
+        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key.key },
+          body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply only "OK".' }] }], generationConfig: { maxOutputTokens: 8 } })
+        });
+      }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.error?.message || `HTTP ${response.status}`);
+      $("#aiSettingsStatus").textContent = `Connection successful with ${settings.model}.`;
+      showToast("AI connection successful.");
+    } catch (error) {
+      $("#aiSettingsStatus").textContent = `Connection failed: ${error.message}. If the error mentions CORS, this provider needs a proxy/backend.`;
+    }
+  }
+
+  function loadAISettingsUI() {
+    const settings = getAISettings();
+    if ($("#aiProvider")) $("#aiProvider").value = settings.provider || "gemini";
+    if ($("#aiBaseUrl")) $("#aiBaseUrl").value = settings.baseUrl || "https://openrouter.ai/api/v1";
+    $("#aiModel").value = settings.model;
+    renderKeyCards(settings.keys);
+    $("#aiSettingsStatus").textContent = settings.keys.length
+      ? `${settings.keys.length} API key${settings.keys.length === 1 ? "" : "s"} loaded from this browser.`
+      : "No API keys saved.";
+    setAIStatus(settings.keys.length
+      ? `Gemini configured with ${settings.keys.length} saved key${settings.keys.length === 1 ? "" : "s"}.`
+      : "Add a Gemini API key in Settings before using extraction.", "info");
+  }
+
+
+  function setAIStatus(message, kind = "info") {
+    const status = $("#aiStatus");
+    if (!status) return;
+    status.textContent = message;
+    status.className = `ai-status ${kind}`;
+  }
+
+  function updatePosterUI() {
+    const hasImage = Boolean(selectedPosterDataUrl);
+    $("#posterEmpty").hidden = hasImage;
+    $("#posterPreview").hidden = !hasImage;
+    $("#posterPreview").src = hasImage ? selectedPosterDataUrl : "";
+    $("#removePoster").hidden = !hasImage;
+    $("#extractPoster").disabled = !hasImage;
+    $("#posterDropzone").classList.toggle("has-image", hasImage);
+  }
+
+  function clearPoster(showMessage = true) {
+    selectedPosterDataUrl = "";
+    $("#posterFile").value = "";
+    updatePosterUI();
+    if (showMessage) setAIStatus("Poster image removed.", "info");
+  }
+
+  function loadPosterFile(file) {
+    if (!file) return;
+    if (!file.type || !file.type.startsWith("image/")) {
+      setAIStatus("That file is not recognized as an image. Try JPG, PNG, or WEBP.", "error");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setAIStatus("Image is too large. Choose an image under 8 MB.", "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      selectedPosterDataUrl = String(reader.result || "");
+      updatePosterUI();
+      setAIStatus("Image loaded. Tap Extract with AI to read the poster.", "success");
+    };
+    reader.onerror = () => setAIStatus("Could not read that image. Try choosing it again.", "error");
+    reader.readAsDataURL(file);
+  }
+
+  async function extractPoster() {
+    if (!selectedPosterDataUrl) {
+      setAIStatus("Choose or paste a poster image first.", "error");
+      return;
+    }
+    const settings = getAISettings();
+    if (!settings.keys.some(item => item && item.key && item.key.trim())) {
+      setAIStatus("Add and save an API key in Settings first.", "error");
+      return;
+    }
+    const button = $("#extractPoster");
+    button.disabled = true;
+    button.textContent = "Extracting…";
+    setAIStatus("Sending poster to the selected AI provider…", "info");
+    $("#extractionReview").hidden = true;
+    try {
+      const data = await callAIWithKeys(settings, selectedPosterDataUrl);
+      const form = $("#jobForm");
+      const map = {
+        company: "company", role: "role", location: "location", email: "email",
+        whatsapp: "whatsapp", deadline: "deadline", source: "source",
+        description: "description", nextAction: "nextAction"
+      };
+      Object.entries(map).forEach(([key, name]) => {
+        const field = form.elements.namedItem(name);
+        if (field && data[key] !== undefined && data[key] !== null) {
+          field.value = Array.isArray(data[key]) ? data[key].join("\\n") : String(data[key]);
+        }
+      });
+      if (form.elements.requirements && data.requirements !== undefined) {
+        form.elements.requirements.value = Array.isArray(data.requirements) ? data.requirements.join("\\n") : String(data.requirements || "");
+      }
+      if (form.elements.applicationInstructions && data.applicationInstructions !== undefined) {
+        form.elements.applicationInstructions.value = Array.isArray(data.applicationInstructions) ? data.applicationInstructions.join("\\n") : String(data.applicationInstructions || "");
+      }
+      $("#extractionNotes").textContent = data.notes || "Review the extracted fields before saving.";
+      $("#extractionMissing").textContent = Array.isArray(data.missingFields) && data.missingFields.length
+        ? `Missing or unclear: ${data.missingFields.join(", ")}`
+        : "";
+      $("#extractionReview").hidden = false;
+      setAIStatus("Extraction complete. Review the fields before saving.", "success");
+    } catch (error) {
+      setAIStatus(`Extraction failed: ${error.message}`, "error");
+    } finally {
+      button.disabled = !selectedPosterDataUrl;
+      button.textContent = "✦ Extract with AI";
+    }
+  }
+
+  function parseAIJSON(text) {
+    const cleaned = String(text || "").trim()
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/, "");
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start < 0 || end < start) throw new Error("AI response was not valid JSON. Try another model.");
+    try { return JSON.parse(cleaned.slice(start, end + 1)); }
+    catch { throw new Error("AI returned malformed JSON. Try another model."); }
+  }
+
+  async function callAIWithKeys(settings, dataUrl) {
+    const configured = settings.keys.filter(item => item && item.key && item.key.trim());
+    const activeIndex = Math.max(0, configured.findIndex(item => item.id === settings.activeKeyId || item.active));
+    const ordered = configured.slice(activeIndex).concat(configured.slice(0, activeIndex));
+    const imageMatch = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([\s\S]+)$/i);
+    if (!imageMatch) throw new Error("Unsupported image format. Try JPG, PNG, or WEBP.");
+    const mimeType = imageMatch[1].toLowerCase() === "image/jpg" ? "image/jpeg" : imageMatch[1].toLowerCase();
+    const base64 = imageMatch[2];
+    let lastError = "AI request failed.";
+
+    for (let i = 0; i < ordered.length; i++) {
+      const item = ordered[i];
+      try {
+        let response, payload, text;
+        if (settings.provider === "openai") {
+          const root = (settings.baseUrl || "https://openrouter.ai/api/v1").replace(/\/+$/, "");
+          response = await fetch(`${root}/chat/completions`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${item.key}` },
+            body: JSON.stringify({
+              model: settings.model,
+              temperature: 0.1,
+              max_tokens: 1800,
+              messages: [
+                { role: "system", content: 'Extract job details from the image. Return only JSON with fields company, role, location, email, whatsapp, deadline, source, description, requirements, applicationInstructions, nextAction, notes, missingFields. Use arrays for requirements, applicationInstructions, missingFields. Do not invent details. Detect vacancy language and preserve the original language in description and requirements; return vacancyLanguage as "en" or "id". Do not invent details.' },
+                { role: "user", content: [
+                  { type: "text", text: "Extract the job details from this poster." },
+                  { type: "image_url", image_url: { url: dataUrl } }
+                ]}
+              ]
+            })
+          });
+          payload = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            lastError = payload?.error?.message || `API returned HTTP ${response.status}`;
+            if ([401, 403, 429].includes(response.status) && i < ordered.length - 1) continue;
+            throw new Error(lastError);
+          }
+          text = payload?.choices?.[0]?.message?.content;
+          if (Array.isArray(text)) text = text.map(part => part.text || "").join("\\n");
+        } else {
+          response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": item.key },
+            body: JSON.stringify({
+              contents: [{ parts: [
+                { text: 'Extract job details from this poster. Return only JSON with fields company, role, location, email, whatsapp, deadline, source, description, requirements, applicationInstructions, nextAction, notes, missingFields. Use arrays for requirements, applicationInstructions, missingFields. Do not invent details. Detect vacancy language and preserve the original language in description and requirements; return vacancyLanguage as "en" or "id". Do not invent details.' },
+                { inlineData: { mimeType, data: base64 } }
+              ]}],
+              generationConfig: { temperature: 0.1, maxOutputTokens: 1800, responseMimeType: "application/json" }
+            })
+          });
+          payload = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            lastError = payload?.error?.message || `Gemini returned HTTP ${response.status}`;
+            if ([401, 403, 429].includes(response.status) && i < ordered.length - 1) continue;
+            throw new Error(lastError);
+          }
+          text = (payload?.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\\n");
+        }
+        const data = parseAIJSON(text);
+        const updated = getAISettings();
+        updated.activeKeyId = item.id;
+        updated.keys = updated.keys.map(key => ({ ...key, active: key.id === item.id }));
+        localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(updated));
+        return data;
+      } catch (error) {
+        lastError = error.message || lastError;
+        if (i === ordered.length - 1) throw new Error(lastError);
+      }
+    }
+    throw new Error(lastError);
+  }
+
+  function bindPosterEvents() {
+    const dropzone = $("#posterDropzone");
+    $("#choosePoster").addEventListener("click", () => $("#posterFile").click());
+    $("#posterFile").addEventListener("change", event => loadPosterFile(event.target.files && event.target.files[0]));
+    ["dragenter", "dragover"].forEach(type => dropzone.addEventListener(type, event => { event.preventDefault(); dropzone.classList.add("dragging"); }));
+    ["dragleave", "drop"].forEach(type => dropzone.addEventListener(type, event => { event.preventDefault(); dropzone.classList.remove("dragging"); }));
+    dropzone.addEventListener("drop", event => { const file = [...(event.dataTransfer?.files || [])].find(f => f.type.startsWith("image/")); if (file) loadPosterFile(file); else setAIStatus("Drop an image file such as JPG, PNG, or WEBP.", "error"); });
+    $("#removePoster").addEventListener("click", () => clearPoster());
+    $("#extractPoster").addEventListener("click", extractPoster);
+    $("#addApiKey").addEventListener("click", () => addKeyCard());
+    $("#saveAISettings").addEventListener("click", () => saveAISettings(false));
+    $("#testGemini").addEventListener("click", testGemini);
+
+    dropzone.addEventListener("click", event => {
+      if (event.target === dropzone || event.target.closest(".poster-empty")) $("#posterFile").click();
+    });
+    dropzone.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        $("#posterFile").click();
+      }
+    });
+    dropzone.addEventListener("dragover", event => {
+      event.preventDefault();
+      dropzone.classList.add("dragging");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragging"));
+    dropzone.addEventListener("drop", event => {
+      event.preventDefault();
+      dropzone.classList.remove("dragging");
+      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+      loadPosterFile(file);
+    });
+    function handleImagePaste(event) {
+      const items = event.clipboardData && event.clipboardData.items;
+      if (!items) return false;
+      for (const item of items) {
+        if (item.type && item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (file) {
+            event.preventDefault();
+            event.stopPropagation();
+            loadPosterFile(file);
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+    // Listen globally as some Android keyboards deliver pasted images to the document
+    // instead of the focused dropzone. Also keep the focused-zone listener.
+    dropzone.addEventListener("paste", event => {
+      if (!handleImagePaste(event)) {
+        setAIStatus("If Gboard has an image in its clipboard, tap this area and paste. If no image is detected, use Choose image.", "info");
+      }
+    });
+    document.addEventListener("paste", event => {
+      if (!dropzone.contains(event.target)) handleImagePaste(event);
+    });
+
+    $("#addApiKey").addEventListener("click", () => addKeyCard());
+    $("#saveAISettings").addEventListener("click", () => saveAISettings(false));
+    $("#testGemini").addEventListener("click", testGemini);
+    if ($("#aiProvider")) $("#aiProvider").addEventListener("change", () => {
+      if ($("#aiProvider").value === "gemini" && $("#aiModel").value.includes("/")) $("#aiModel").value = "gemini-3.1-flash-lite";
+      if ($("#aiProvider").value === "openai" && !$("#aiModel").value.includes("/")) $("#aiModel").value = "google/gemini-2.0-flash-001";
+    });
+    loadAISettingsUI();
+    updatePosterUI();
+  }
+
+  function bindEvents() {
+    $$(".nav-item").forEach(button => button.addEventListener("click", () => navigate(button.dataset.view)));
+    $$("[data-goto]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.goto)));
+    $("#topAdd").addEventListener("click", openCapture);
+    $("#welcomeAdd").addEventListener("click", openCapture);
+    $("#listAdd").addEventListener("click", openCapture);
+    $("#cancelForm").addEventListener("click", () => navigate("dashboard"));
+    $("#jobForm").addEventListener("submit", saveJob);
+    $("#searchInput").addEventListener("input", renderApplications);
+    $("#statusFilter").addEventListener("change", renderApplications);
+    $("#exportData").addEventListener("click", exportData);
+    $("#clearData").addEventListener("click", clearData);
+    $("#menuToggle").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
+    bindPosterEvents();
+
+    $("#allApplications").addEventListener("change", event => {
+      const select = event.target.closest("[data-status-id]");
+      if (select) updateStatus(select.dataset.statusId, select.value);
+    });
+    $("#allApplications").addEventListener("click", event => {
+      const button = event.target.closest("[data-delete-id]");
+      if (button) deleteJob(button.dataset.deleteId);
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") $("#sidebar").classList.remove("open");
+    });
+  }
+
+  function initialize() {
+    const now = new Date();
+    $("#todayLabel").textContent = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }).toUpperCase();
+    bindEvents();
+    renderAll();
+  }
+
+  initialize();
 })();

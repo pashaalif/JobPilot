@@ -1,25 +1,66 @@
-JOBPILOT v0.5 — PERSONAL WORKFLOW BUILD
-======================================
+JOBPILOT v0.6 — PERSONAL JOB APPLICATION WORKSPACE
+==================================================
 
-Included workflows
-1. Capture listings manually; upload/paste a poster and ask Gemini or an OpenAI-compatible multimodal API to extract fields. Review the result before saving.
-2. Generate tailored CV content, cover letters, application emails, interview practice, and follow-up drafts using your real profile and a selected listing.
-3. Track statuses, search/filter/sort, edit records, and back up/restore application data.
-4. Log recruiter communication and create interview, deadline, follow-up, and task reminders. Export unfinished reminders to .ics for your calendar.
-5. Lightweight automation rules: suggest follow-ups for applications with no response and surface approaching deadlines. Suggestions run when the app is open; nothing sends messages automatically.
+This version restores the original v0.4 visual design and extends it with
+English navigation, a CV library, AI document generation, DOCX/PDF export,
+contact-message drafts, follow-up suggestions, and drag-and-drop poster upload.
 
-RUN ON ANDROID / ACODE
-1. Extract this ZIP into a folder.
-2. Open index.html in Acode Preview or your browser.
-3. Open Pengaturan, choose provider, model, add API key, then save and test.
-4. Gemini provider: use a model ID available to your AI Studio key. OpenAI-compatible provider: set API base URL (OpenRouter API root example https://openrouter.ai/api/v1) and provider model ID.
-5. If a provider blocks browser requests (CORS), direct mode may fail. This build intentionally avoids Cloudflare setup; a server proxy would be the next step if required.
+START HERE
+----------
+1. Extract the entire ZIP. Keep the cv-library folder beside index.html.
+2. Open the extracted folder in Acode.
+3. Open index.html using Acode Preview or a browser.
+4. Open Settings and configure your provider, model, and API key(s).
+5. The default Gemini model is gemini-3.1-flash-lite. You can change it.
+6. Add a vacancy from a poster, by pasting text, or manually.
+7. Open Documents, select the vacancy, choose a CV, and generate a draft.
+8. Review and edit the draft before exporting or sending.
 
-IMPORTANT
-- This is a local browser prototype. Data is stored in localStorage on this browser/device and does not sync across devices.
-- API keys are stored in localStorage in plain text, not encrypted. Use only for personal testing. Do not share this browser profile or a copy containing active keys; remove keys before portfolio sharing.
-- JSON backup intentionally REDACTS API key values. Keep the key manager separate; re-enter keys after moving devices.
-- Poster paste depends on browser/keyboard clipboard support. File upload is the fallback.
-- AI output is a draft. Check all details and never include experience, qualifications, or claims you do not actually have.
-- Reminders and suggested follow-ups are in-app only while this page is open. The app does not send emails/WhatsApp automatically and cannot reliably alert when closed. Export .ics to use your phone calendar's reminders.
-- Test connection requires internet. Some model IDs/quotas may differ by provider and change over time.
+FEATURES
+--------
+- English app interface; generated content follows the vacancy language by
+  default (English or Indonesian), with a manual language override.
+- Drag/drop, image selection, and clipboard image paste where supported.
+- Six preloaded CV PDFs (three work directions, Indonesian and English).
+- Uploaded PDF/DOCX CV text extraction when browser libraries load successfully.
+- AI-generated cover letters, application email, WhatsApp message, tailored CV
+  content, interview prep, and follow-up messages.
+- DOCX export through a browser library and PDF export through the print dialog
+  (choose “Save as PDF”). These features require internet access to load the
+  document libraries.
+- Email and WhatsApp links open drafts; they do NOT send automatically.
+- Existing application tracker and local JSON backup remain in place.
+
+CV LIBRARY
+----------
+Bundled original CVs are in cv-library/. Do not rename or move that folder if
+using the app's download links. Upload newer CVs later through CV library.
+Uploaded CVs are stored in browser localStorage, so keep them under 2.5 MB.
+Browser storage limits vary; maintain separate copies of important files.
+
+LANGUAGE AND ACCURACY
+--------------------
+The AI is instructed to preserve the vacancy's language and not invent
+experience, qualifications, contact details, or achievements. Language
+recognition is heuristic; choose English/Indonesian manually if detection is
+wrong. Always verify extracted details, generated claims, dates, recipients,
+and application instructions before sending.
+
+IMPORTANT LIMITATIONS
+---------------------
+- This is a personal-use prototype. It has not been live-tested with every
+  browser, API provider, router, model, or phone keyboard.
+- Direct browser API requests may fail because of provider CORS restrictions.
+- API keys are saved in browser localStorage and are NOT encrypted. Do not
+  share the app/browser profile with keys saved; revoke exposed keys.
+- DOCX/PDF export libraries are loaded from CDNs and require internet access.
+- Email attachments must be added manually. WhatsApp/email drafts need your
+  review and a manual send action.
+- Follow-up suggestions are local hints; the app does not send messages or
+  run background notifications while closed.
+- Uploaded CVs stay in this browser only. They are not synced across devices.
+
+DATA
+----
+Job records use the existing JobPilot v0.4 localStorage key to preserve prior
+records in the same browser. Use Export JSON before major changes.
