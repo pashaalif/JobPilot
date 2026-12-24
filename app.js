@@ -5,7 +5,8 @@
   const AI_SETTINGS_KEY = "jobpilot.v03.geminiSettings";
   const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
   let selectedPosterDataUrl = "";
-  const views = ["dashboard", "applications", "capture", "documents", "communications", "cv-library", "followups", "settings"];
+  const views = ["dashboard", "applications", "capture", "documents", "communications", "cv-library", "followups", "settings", "tool-email", "tool-whatsapp", "tool-interview", "tool-followupEmail", "tool-followupWhatsApp"];
+  let currentPage = 1;
   let applications = loadApplications();
   let toastTimer;
 
@@ -67,19 +68,28 @@
 
   function navigate(view) {
     if (!views.includes(view)) return;
-    if (view === "followups") { view = "applications"; const f = $("#statusFilter"); if (f) f.value = "followups"; }
+    if (view === "followups") { view = "applications"; const f = $("#statusFilter"); if (f) f.value = "followups"; currentPage=1; }
     $$(".view").forEach(section => section.classList.toggle("active", section.id === `view-${view}`));
-    $$(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === view));
-    $$(".nav-subitem[data-view]").forEach(button => button.classList.toggle("active", button.dataset.view === view));
-    const dashMenu=$("#dashboardSubmenu"), dashToggle=$("#dashboardMenuToggle");
-    if (dashMenu && dashToggle) { const open = view === "capture" || !dashMenu.hidden; dashMenu.hidden = !open; dashToggle.setAttribute("aria-expanded", String(open)); }
-    const commMenu=$("#communicationSubmenu"), commToggle=$("#communicationMenuToggle");
-    if (commMenu && commToggle && view === "communications") { commMenu.hidden=false; commToggle.setAttribute("aria-expanded","true"); }
-    const titles = { dashboard: "Dashboard", applications: "Applications", capture: "Add a job", documents: "Documents", communications: "Communication & Preparation", "cv-library": "CV library", followups: "Applications", settings: "Settings" };
-    $("#pageTitle").textContent = titles[view];
+    const toolView = view.startsWith("tool-");
+    $$(".nav-item").forEach(button => {
+      const own = button.dataset.view === view;
+      const parent = (view === "capture" && button.dataset.view === "dashboard") || (view === "cv-library" && button.dataset.view === "documents") || (toolView && button.dataset.view === "communications");
+      button.classList.toggle("active", own || parent);
+      button.setAttribute("aria-current", own ? "page" : "false");
+    });
+    $$(".nav-subitem").forEach(button => {
+      const active = button.dataset.view === view || button.dataset.toolView === view;
+      button.classList.toggle("active", active);
+      if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
+    });
+    // Every submenu is intentionally persistent and expanded, including future groups.
+    $$(".nav-submenu").forEach(menu => { menu.hidden = false; menu.setAttribute("aria-hidden", "false"); });
+    const titles = { dashboard: "Dashboard", applications: "Applications", capture: "Add a job", documents: "Documents", communications: "Communication & Preparation", "cv-library": "CV Library", followups: "Applications", settings: "Settings", "tool-email":"Application Email", "tool-whatsapp":"WhatsApp Message", "tool-interview":"Interview Preparation", "tool-followupEmail":"Follow-up Email", "tool-followupWhatsApp":"Follow-up WhatsApp" };
+    $("#pageTitle").textContent = titles[view] || "JobPilot";
     $("#sidebar").classList.remove("open");
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (view === "applications") renderApplications();
+    if (["documents","communications","cv-library",...views.filter(v=>v.startsWith("tool-"))].includes(view)) window.dispatchEvent(new CustomEvent("jobpilot:workspace-open", {detail:{view}}));
   }
 
   function statusClass(status) {
@@ -127,7 +137,7 @@
       ${input('source','Source',job.source)}${input('deadline','Application deadline',job.deadline,'date')}${input('email','Recruiter email',job.email,'email')}${input('whatsapp','WhatsApp contact',job.whatsapp)}
       ${input('recruiterName','Recruiter name',job.recruiterName)}${input('interviewDate','Interview date & time',job.interviewDate,'datetime-local')}${input('followUpDate','Follow-up date',job.followUpDate,'date')}${input('nextAction','Next action',job.nextAction)}
       ${input('conversationNotes','Recruiter conversation notes',job.conversationNotes,'textarea',true)}${input('requirements','Requirements',job.requirements,'textarea',true)}${input('applicationInstructions','Application instructions',job.applicationInstructions,'textarea',true)}${input('description','Job description',job.description,'textarea',true)}
-    </form>`;
+    </form><section class="activity-history"><h3>Activity history</h3>${(Array.isArray(job.timeline)?job.timeline:[]).slice().reverse().map(item=>`<p><strong>${escapeHTML(item.type||'Update')}</strong> · ${escapeHTML(new Date(item.at||Date.now()).toLocaleString())}${item.from?` · ${escapeHTML(item.from)} → ${escapeHTML(item.to||'')}`:''}</p>`).join('')||'<p>No activity recorded yet.</p>'}</section>`;
     // datetime-local inputs require a local YYYY-MM-DDTHH:mm value.
     const dt = body.querySelector('[name="interviewDate"]');
     if (dt && job.interviewDate) { const d = new Date(job.interviewDate); if (!Number.isNaN(d.getTime())) dt.value = new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); }
@@ -140,7 +150,9 @@
       const previousStatus = job.status || "Saved";
       for (const [key,value] of data.entries()) updated[key] = String(value).trim();
       const now = new Date().toISOString();
-      if (updated.status !== previousStatus) { updated.timeline = Array.isArray(updated.timeline) ? updated.timeline : []; updated.timeline.push({at:now,type:"status",from:previousStatus,to:updated.status}); }
+      updated.timeline = Array.isArray(updated.timeline) ? updated.timeline : [];
+      if (updated.status !== previousStatus) updated.timeline.push({at:now,type:"status",from:previousStatus,to:updated.status});
+      else updated.timeline.push({at:now,type:"details-edited"});
       if (updated.status === "Applied" && previousStatus !== "Applied") updated.appliedAt = now;
       else if (updated.status === "Applied" && !updated.appliedAt) updated.appliedAt = updated.createdAt || now;
       updated.updatedAt = now;
@@ -183,13 +195,33 @@
   function renderApplications() {
     const query = ($("#searchInput").value || "").trim().toLowerCase();
     const status = $("#statusFilter").value;
+    const method = $("#methodFilter")?.value || "all";
+    const followup = $("#followupFilter")?.value || "all";
+    const sort = $("#sortApplications")?.value || "newest";
+    const now = new Date(); now.setHours(0,0,0,0);
     const filtered = [...applications]
       .filter(job => status === "all" || (status === "followups" ? (Math.floor((Date.now()-new Date(job.followUpDate || job.appliedAt || job.createdAt || Date.now()).getTime())/86400000)>=7 && ["Applied","Interview"].includes(job.status)) : job.status === status))
-      .filter(job => [job.company, job.role, job.location, job.description].some(value => String(value || "").toLowerCase().includes(query)))
-      .sort((a, b) => (b.updatedAt || b.createdAt || "").localeCompare(a.updatedAt || a.createdAt || ""));
-    $("#resultCount").textContent = `${filtered.length} ${filtered.length === 1 ? "opportunity" : "opportunities"}`;
-    $("#allApplications").innerHTML = filtered.length
-      ? filtered.map(job => renderRow(job, false)).join("")
+      .filter(job => method === "all" || (job.source || "Other") === method)
+      .filter(job => followup === "all" || (followup === "due" ? !!job.followUpDate && new Date(job.followUpDate+"T23:59:59") <= new Date() : followup === "scheduled" ? !!job.followUpDate && new Date(job.followUpDate+"T23:59:59") > new Date() : !job.followUpDate))
+      .filter(job => [job.company, job.role, job.location, job.description].some(value => String(value || "").toLowerCase().includes(query)));
+    const dateValue = value => { const d = Date.parse(value || ""); return Number.isFinite(d) ? d : null; };
+    filtered.sort((a,b)=>{
+      if(sort==='company') return String(a.company||'').localeCompare(String(b.company||''));
+      if(sort==='title') return String(a.role||'').localeCompare(String(b.role||''));
+      const keys = sort==='oldest' ? ['createdAt','appliedAt'] : sort==='interview' ? ['interviewDate'] : sort==='followup' ? ['followUpDate'] : sort==='deadline' ? ['deadline'] : sort==='updated' ? ['updatedAt','createdAt'] : ['createdAt','appliedAt'];
+      const av=dateValue(a[keys[0]]) ?? dateValue(a[keys[1]]); const bv=dateValue(b[keys[0]]) ?? dateValue(b[keys[1]]);
+      if(av===null && bv===null) return 0; if(av===null) return 1; if(bv===null) return -1;
+      if(sort==='oldest') return av-bv; if(sort==='interview'||sort==='followup'||sort==='deadline') return av-bv; return bv-av;
+    });
+    const size = Math.max(1, Number($("#pageSize")?.value || 20));
+    const pages = Math.max(1, Math.ceil(filtered.length/size)); currentPage = Math.min(currentPage,pages);
+    const startIndex = (currentPage-1)*size, pageItems = filtered.slice(startIndex,startIndex+size);
+    $("#resultCount").textContent = filtered.length ? `Showing ${startIndex+1}–${startIndex+pageItems.length} of ${filtered.length} ${filtered.length===1?'application':'applications'}` : `Showing 0 of 0 applications`;
+    if($("#pageSummary")) $("#pageSummary").textContent = `Page ${currentPage} of ${pages}`;
+    if($("#prevPage")) $("#prevPage").disabled = currentPage<=1;
+    if($("#nextPage")) $("#nextPage").disabled = currentPage>=pages;
+    $("#allApplications").innerHTML = pageItems.length
+      ? pageItems.map(job => renderRow(job, false)).join("")
       : renderEmpty(applications.length ? "No matching applications" : "No applications yet", applications.length ? "Try another search or status filter." : "Capture your first job to start tracking it.", !applications.length);
   }
 
@@ -223,6 +255,8 @@
       return;
     }
 
+    const duplicate = applications.find(item => String(item.company||'').trim().toLowerCase() === company.toLowerCase() && String(item.role||'').trim().toLowerCase() === role.toLowerCase());
+    if (duplicate && !window.confirm(`A similar application already exists: ${duplicate.role} at ${duplicate.company}. Save another record anyway?`)) return;
     const now = new Date().toISOString();
     const job = {
       id: makeId(),
@@ -292,7 +326,7 @@
   function exportData() {
     const backup = {
       app: "JobPilot",
-      version: "0.10",
+      version: "0.11",
       exportedAt: new Date().toISOString(),
       applications,
       indexedDBRecords: null,
@@ -808,30 +842,44 @@
   }
 
   function bindEvents() {
-    $$(".nav-item").forEach(button => button.addEventListener("click", () => navigate(button.dataset.view)));
-    $$(".nav-subitem[data-view]").forEach(button => button.addEventListener("click", () => { navigate(button.dataset.view); const menu=$("#dashboardSubmenu"), toggle=$("#dashboardMenuToggle"); if(menu)menu.hidden=true; if(toggle)toggle.setAttribute("aria-expanded","false"); }));
-    const commToggle=$("#communicationMenuToggle");
-    if(commToggle) commToggle.addEventListener("click",()=>{const menu=$("#communicationSubmenu"), opening=menu.hidden;menu.hidden=!opening;commToggle.setAttribute("aria-expanded",String(opening));});
-    $$("[data-comm-nav]").forEach(button=>button.addEventListener("click",()=>{navigate("communications");const type=button.dataset.commNav;const target=document.querySelector(`[data-comm-type="${type}"]`);if(target)target.click();}));
+    $$(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.view)));
+    $$(".nav-subitem[data-view]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.view)));
+    $$(".nav-subitem[data-tool-view]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.toolView)));
+    $$("[data-open-tool]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.openTool)));
     $("#storageIndicator")?.addEventListener("click",()=>showToast($("#localDbStatus")?.textContent||"Storage status unavailable."));
-    const dashboardMenuToggle = $("#dashboardMenuToggle");
-    if (dashboardMenuToggle) dashboardMenuToggle.addEventListener("click", () => {
-      const menu = $("#dashboardSubmenu");
-      const opening = menu.hidden;
-      menu.hidden = !opening;
-      dashboardMenuToggle.setAttribute("aria-expanded", String(opening));
-    });
+    $$(".nav-submenu").forEach(menu => { menu.hidden = false; menu.setAttribute("aria-hidden", "false"); });
     $$("[data-goto]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.goto)));
     $("#topAdd").addEventListener("click", openCapture);
     $("#welcomeAdd").addEventListener("click", openCapture);
 
     $("#cancelForm").addEventListener("click", () => navigate("dashboard"));
     $("#jobForm").addEventListener("submit", saveJob);
-    $("#searchInput").addEventListener("input", renderApplications);
-    $("#statusFilter").addEventListener("change", renderApplications);
+    $("#searchInput").addEventListener("input", () => { currentPage=1; renderApplications(); });
+    ["#statusFilter","#methodFilter","#followupFilter","#sortApplications"].forEach(sel=>$(sel)?.addEventListener("change",()=>{currentPage=1;renderApplications()}));
+    $("#pageSize")?.addEventListener("change",()=>{currentPage=1;renderApplications()});
+    $("#prevPage")?.addEventListener("click",()=>{currentPage=Math.max(1,currentPage-1);renderApplications()});
+    $("#nextPage")?.addEventListener("click",()=>{currentPage+=1;renderApplications()});
     $("#exportData").addEventListener("click", exportData);
     $("#restoreData")?.addEventListener("click",()=>$("#restoreDataFile").click());
-    $("#restoreDataFile")?.addEventListener("change",async e=>{const file=e.target.files?.[0];if(!file)return;try{const backup=JSON.parse(await file.text());if(backup.app!=="JobPilot"||!Array.isArray(backup.applications))throw new Error("This is not a valid JobPilot backup.");if(!confirm(`Merge ${backup.applications.length} application records from this backup? Existing records with the same ID may be updated.`))return;const map=new Map(applications.map(j=>[j.id,j]));for(const j of backup.applications){if(j&&j.id)map.set(j.id,{...(map.get(j.id)||{}),...j});}applications=[...map.values()].sort((a,b)=>new Date(b.updatedAt||b.createdAt||0)-new Date(a.updatedAt||a.createdAt||0));if(backup.extra)localStorage.setItem("jobpilot.v06.extra",JSON.stringify(backup.extra));if(Array.isArray(backup.indexedDBRecords))await window.JobPilotLocalDB?.restore?.(backup.indexedDBRecords);persist();renderAll();showToast("Backup merged. Review your records and sync status.");}catch(err){showToast("Backup restore failed: "+err.message)}finally{e.target.value=""}});
+    $("#restoreDataFile")?.addEventListener("change", async e => {
+      const file = e.target.files?.[0]; if (!file) return;
+      try {
+        const backup = JSON.parse(await file.text());
+        if (backup.app !== "JobPilot" || !Array.isArray(backup.applications)) throw new Error("This is not a valid JobPilot backup.");
+        if (!backup.applications.every(j => j && typeof j === "object" && typeof j.id === "string" && j.id.trim())) throw new Error("The backup contains an invalid application record. Nothing was merged.");
+        if (backup.indexedDBRecords != null && !Array.isArray(backup.indexedDBRecords)) throw new Error("The local database backup section is invalid.");
+        if (!confirm(`Merge ${backup.applications.length} application records from this backup? Existing records with the same ID may be updated.`)) return;
+        const merged = new Map(applications.map(j => [j.id, j]));
+        for (const item of backup.applications) merged.set(item.id, { ...(merged.get(item.id) || {}), ...item });
+        const candidate = [...merged.values()].sort((a,b)=>new Date(b.updatedAt||b.createdAt||0)-new Date(a.updatedAt||a.createdAt||0));
+        if (Array.isArray(backup.indexedDBRecords) && window.JobPilotLocalDB?.restore) await window.JobPilotLocalDB.restore(backup.indexedDBRecords);
+        if (backup.extra && typeof backup.extra === "object") localStorage.setItem("jobpilot.v06.extra", JSON.stringify(backup.extra));
+        applications = candidate;
+        if (!persist()) throw new Error("The browser could not save the merged records. Check available storage space.");
+        renderAll(); showToast("Backup merged. Review your records and sync status.");
+      } catch (err) { showToast("Backup restore failed: " + err.message); }
+      finally { e.target.value = ""; }
+    });
     $("#clearData").addEventListener("click", clearData);
     $("#menuToggle").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
     bindPosterEvents();
@@ -870,6 +918,12 @@
     setApplications: items => { applications = Array.isArray(items) ? items : []; persist(); renderAll(); },
     render: renderAll
   };
+  window.addEventListener("jobpilot:local-data-changed", event => {
+    if (event.detail?.source === "generated-content") {
+      applications = loadApplications();
+      renderAll();
+    }
+  });
 
   function updateNoResponseStatuses() {
     const now = Date.now();

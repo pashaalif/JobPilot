@@ -1,0 +1,49 @@
+JOBPILOT v0.11 — RELEASE TEST CHECKLIST
+=======================================
+
+AUTOMATED STATIC CHECKS
+-----------------------
+From the extracted JobPilot_v0.11 folder, run:
+  node tests/static-checks.js
+
+This checks markup IDs, presence of five independent generator pages, navigation
+coverage, Applications controls, and required AI context fields. It does not
+replace browser-level functional testing.
+
+MANUAL REGRESSION TESTS
+-----------------------
+1. Navigation: visit Dashboard, Add a job, Documents, CV Library, Applications,
+   Settings, and all five communication tools. Confirm all submenu groups remain
+   expanded and the current child and parent are highlighted. On a phone-sized
+   viewport, scroll the sidebar to the bottom.
+2. Generator isolation: create separate test applications. Generate a WhatsApp
+   message, then an application email, interview guide, follow-up email, and
+   follow-up WhatsApp. Confirm each output contains only its task and does not
+   inherit another tool's output. Save, switch tools, return, and reload the page.
+3. Draft versions: edit a draft, generate a replacement, and use the version
+   selector to inspect a previous version in both Documents and each tool page.
+4. AI context: inspect the context preview. Confirm selected CV name/content,
+   vacancy details, current date, application dates, and task instructions are
+   accurate. Select an uploaded CV with and without extracted text and check the
+   readiness warning. Review generated facts for accuracy.
+5. Applications: test search, every status/method/follow-up filter, all sorting
+   choices, page sizes 20/50/100, previous/next, empty results, and result counts.
+6. Duplicate warning and activity: attempt to add the same company/title twice;
+   cancel and then confirm. Edit an application and check its activity timeline.
+7. Data safety: export a JSON backup, test a valid merge on a disposable test
+   dataset, then test a malformed backup and confirm it is rejected. Keep a
+   separate backup of real data before any restore test.
+8. Sync: with a configured test Supabase project, test sign-in, upload, pull,
+   offline/retry behavior, and conflicting edits on two devices. Do not infer
+   success from a local saved status.
+9. Exports: export sample and long cover letters as PDF using Save as PDF, and
+   export DOCX. Open actual files and inspect A4 margins, typography, overflow,
+   blank pages, and page breaks. A native browser print dialog is still used.
+10. Regression: verify AI poster extraction, document generation, dark mode,
+    local saves, restore, and manual email/WhatsApp draft opening.
+
+UNVERIFIED IN THE BUILD ENVIRONMENT
+----------------------------------
+Live AI requests, Supabase sync/auth/conflict behavior, real IndexedDB recovery,
+and visual inspection of actual PDF/DOCX pages need hands-on tests in the
+configured browser. Report these as unverified until performed.

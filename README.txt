@@ -1,4 +1,4 @@
-JOBPILOT v0.10 — PERSONAL JOB APPLICATION WORKSPACE
+JOBPILOT v0.11 — PERSONAL JOB APPLICATION WORKSPACE
 ==================================================
 
 This version preserves the original v0.4 visual design and extends it with
@@ -31,6 +31,34 @@ FEATURES
 - Email and WhatsApp links open drafts; they do NOT send automatically.
 - Click any application row to open its details and change its status.
 - Existing application tracker and local JSON backup remain in place.
+
+
+V0.11 RELEASE NOTES
+-------------------
+- All sidebar submenu groups are permanently expanded. Active parent and child
+  navigation states are highlighted; the sidebar scrolls independently on phones.
+- Communication tools now have separate pages, forms, context previews, outputs,
+  and draft histories for application email, WhatsApp, interview preparation,
+  follow-up email, and follow-up WhatsApp.
+- AI prompts include selected CV summary/extracted text when available, verified
+  profile facts, application status and dates, current date, and task instructions.
+  Each tool has a context preview and readiness warnings.
+- Applications include result counts, sorting, pagination, and method/follow-up
+  filters. Duplicate company/title pairs trigger a confirmation warning.
+- Application details show the recorded activity timeline. Backup restoration checks
+  application IDs and backup section types before merging.
+- CV Library is now accessible under Documents. Existing storage keys and application
+  identifiers are retained to avoid a destructive data migration.
+
+VALIDATION STATUS
+-----------------
+JavaScript syntax and archive integrity are checked for this release package.
+Live AI provider requests, Supabase authentication/sync/conflict behavior, browser
+IndexedDB recovery, and real PDF/DOCX page layout require hands-on testing in the
+user's configured browser. PDF export still uses the browser print dialog; a
+dedicated renderer was not added because the native layout should be evaluated first.
+IndexedDB remains a mirror/recovery path alongside localStorage, not the primary
+application data interface in this build.
 
 CV LIBRARY
 ----------
@@ -142,7 +170,7 @@ V0.9 STORAGE NOTES
 - Automated live Supabase, browser printing, and external AI API tests were not performed as part of this package build.
 
 
-V0.10 VALIDATION NOTES
+V0.11 VALIDATION NOTES
 - IndexedDB remains a local browser database/mirror; it is not an independent physical backup.
 - JSON backup export and merge-based restore are provided, but restore should be tested on a copy of important data first.
 - Live AI requests and Supabase multi-device sync require the user's own configuration and were not live-tested during packaging.

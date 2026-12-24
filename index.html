@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101828">
-  <title>JobPilot v0.10 — Personal Job Workspace</title>
+  <title>JobPilot v0.11 — Personal Job Workspace</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -14,28 +14,28 @@
       <div class="brand">
         <div class="brand-mark"><img src="icon.svg" alt="" width="27" height="27"></div>
         <div><strong>JobPilot</strong><small>Job search workspace</small></div>
-        <span class="version">v0.10</span>
+        <span class="version">v0.11</span>
       </div>
-      <nav class="nav">
+      <nav class="nav" aria-label="Main navigation">
         <div class="nav-group">
-          <div class="nav-parent-row">
-            <button class="nav-item active" data-view="dashboard"><span>▦</span> Dashboard</button>
-            <button class="nav-expand" id="dashboardMenuToggle" type="button" aria-label="Toggle Dashboard submenu" aria-expanded="false"><span class="chevron" aria-hidden="true"></span></button>
-          </div>
-          <div class="nav-submenu" id="dashboardSubmenu" hidden>
-            <button class="nav-subitem" data-view="capture">＋ Add a job</button>
-          </div>
+          <div class="nav-parent-row"><button class="nav-item" data-view="dashboard"><span>▦</span> Dashboard</button></div>
+          <div class="nav-submenu"><button class="nav-subitem" data-view="capture">＋ Add a job</button></div>
         </div>
         <button class="nav-item" data-view="applications"><span>▤</span> Applications</button>
-        <button class="nav-item" data-view="documents"><span>✦</span> Documents</button>
+        <div class="nav-group documents-nav-group">
+          <div class="nav-parent-row"><button class="nav-item" data-view="documents"><span>✦</span> Documents</button></div>
+          <div class="nav-submenu"><button class="nav-subitem" data-view="documents">Generated Documents</button><button class="nav-subitem" data-view="cv-library">CV Library</button></div>
+        </div>
         <div class="nav-group communication-nav-group">
-          <div class="nav-parent-row"><button class="nav-item" data-view="communications"><span>☏</span> Communication &amp; Preparation</button><button class="nav-expand" id="communicationMenuToggle" type="button" aria-label="Toggle communication tools" aria-expanded="false"><span class="chevron" aria-hidden="true"></span></button></div>
-          <div class="nav-submenu" id="communicationSubmenu" hidden>
-            <button class="nav-subitem" data-comm-nav="email">Application Email</button><button class="nav-subitem" data-comm-nav="whatsapp">WhatsApp Message</button><button class="nav-subitem" data-comm-nav="interview">Interview Preparation</button><button class="nav-subitem" data-comm-nav="followupEmail">Follow-up Email</button><button class="nav-subitem" data-comm-nav="followupWhatsApp">Follow-up WhatsApp</button>
+          <div class="nav-parent-row"><button class="nav-item" data-view="communications"><span>☏</span> Communication &amp; Preparation</button></div>
+          <div class="nav-submenu">
+            <button class="nav-subitem" data-tool-view="tool-email">Application Email</button>
+            <button class="nav-subitem" data-tool-view="tool-whatsapp">WhatsApp Message</button>
+            <button class="nav-subitem" data-tool-view="tool-interview">Interview Preparation</button>
+            <button class="nav-subitem" data-tool-view="tool-followupEmail">Follow-up Email</button>
+            <button class="nav-subitem" data-tool-view="tool-followupWhatsApp">Follow-up WhatsApp</button>
           </div>
         </div>
-        <button class="nav-item" data-view="cv-library"><span>▧</span> CV library</button>
-        
         <button class="nav-item" data-view="settings"><span>⚙</span> Settings</button>
       </nav>
       <button class="storage-indicator" id="storageIndicator" type="button" title="Storage and synchronization status"><span class="status-dot"></span><span id="localDbStatus">Checking local storage…</span><span class="storage-chevron">›</span></button>
@@ -83,11 +83,15 @@
       <section class="view" id="view-applications">
         <div class="toolbar">
           <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search company, role, or location…"></label>
-          <select id="statusFilter" aria-label="Filter by status"><option value="all">All statuses</option><option value="followups">Follow-ups due</option><option>Saved</option><option>Applied</option><option>Interview</option><option>Offer</option><option>Rejected</option><option>Withdrawn</option></select>
+          <select id="statusFilter" aria-label="Filter by status"><option value="all">All statuses</option><option value="followups">Follow-ups due</option><option>Saved</option><option>Applied</option><option>No Response</option><option>Interview</option><option>Offer</option><option>Rejected</option><option>Withdrawn</option></select>
+          <select id="methodFilter" aria-label="Filter by application method"><option value="all">All methods</option><option>Job poster</option><option>Job board</option><option>WhatsApp</option><option>Referral</option><option>Company website</option><option>Other</option></select>
+          <select id="followupFilter" aria-label="Filter by follow-up date"><option value="all">Any follow-up</option><option value="due">Follow-up due</option><option value="scheduled">Scheduled</option><option value="none">No follow-up date</option></select>
+          <select id="sortApplications" aria-label="Sort applications"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="company">Company A–Z</option><option value="title">Job title A–Z</option><option value="updated">Recently updated</option><option value="interview">Upcoming interview</option><option value="followup">Follow-up due soonest</option><option value="deadline">Deadline soonest</option></select>
         </div>
         <section class="panel table-panel">
           <div class="panel-heading"><div><h3>All applications</h3><p id="resultCount">0 opportunities</p></div></div>
           <div id="allApplications" class="application-list"></div>
+          <div class="pagination-controls"><span id="pageSummary">Page 1</span><div><label for="pageSize">Rows</label><select id="pageSize"><option>20</option><option>50</option><option>100</option></select><button class="secondary-button" id="prevPage" type="button">Previous</button><button class="secondary-button" id="nextPage" type="button">Next</button></div></div>
         </section>
       </section>
 
@@ -149,6 +153,7 @@
             <label>Output language<select id="docLanguage"><option value="auto">Detect from vacancy</option><option value="en">English</option><option value="id">Indonesian</option></select></label>
           </div>
           <label class="full-label">Your factual profile / additional experience<textarea id="docProfile" rows="4" placeholder="Optional updates to your CV, genuine experience, skills, or achievements. Do not include anything you cannot verify."></textarea></label>
+          <label class="full-label">Saved draft versions<select id="docVersions"><option value="current">Current draft</option></select></label>
           <label class="full-label">Generated draft (editable)<textarea id="docOutput" rows="16" placeholder="Choose a job and generate a draft…"></textarea></label>
           <div class="form-footer feature-actions"><div class="feature-action-left"><button class="secondary-button" id="generateDoc" type="button">✦ Generate with AI</button><button class="secondary-button" id="copyDoc" type="button">Copy text</button></div><div class="feature-action-right"><button class="secondary-button" id="exportDocx" type="button">Export DOCX</button><button class="primary-button" id="exportPdf" type="button">Export PDF</button></div></div>
           <div id="docStatus" class="ai-status" role="status">Select a vacancy to start. Generated content uses the vacancy language unless overridden.</div>
@@ -157,31 +162,108 @@
       </section>
 
       <section class="view" id="view-communications">
-        <div class="view-intro"><p class="eyebrow">COMMUNICATION WORKSPACE</p><h2>Communication &amp; Preparation</h2><p>Choose a tool below. Each tool keeps its own saved draft.</p></div>
-        <section class="panel communication-panel">
+        <div class="view-intro"><p class="eyebrow">COMMUNICATION WORKSPACE</p><h2>Communication &amp; Preparation</h2><p>Each tool has an independent form, output, and saved draft history.</p></div>
+        <section class="panel communication-panel"><div class="communication-tool-grid">
+          <button class="communication-tool" type="button" data-open-tool="tool-email"><span class="communication-tool-icon">✉</span><strong>Application Email</strong><small>Subject and email body.</small><span class="tool-action">Open tool →</span></button>
+          <button class="communication-tool" type="button" data-open-tool="tool-whatsapp"><span class="communication-tool-icon">☏</span><strong>WhatsApp Message</strong><small>Concise application message.</small><span class="tool-action">Open tool →</span></button>
+          <button class="communication-tool" type="button" data-open-tool="tool-interview"><span class="communication-tool-icon">◇</span><strong>Interview Preparation</strong><small>Questions and truthful answer outlines.</small><span class="tool-action">Open tool →</span></button>
+          <button class="communication-tool" type="button" data-open-tool="tool-followupEmail"><span class="communication-tool-icon">✉</span><strong>Follow-up Email</strong><small>Polite email based on contact history.</small><span class="tool-action">Open tool →</span></button>
+          <button class="communication-tool" type="button" data-open-tool="tool-followupWhatsApp"><span class="communication-tool-icon">☏</span><strong>Follow-up WhatsApp</strong><small>Short follow-up chat.</small><span class="tool-action">Open tool →</span></button>
+        </div></section>
+      </section>
+      <section class="view tool-workspace" id="view-tool-email" data-tool-panel="email">
+        <div class="view-intro"><p class="eyebrow">COMMUNICATION &amp; PREPARATION</p><h2>Application Email</h2><p>Write a concise, professional application email with subject and body.</p></div>
+        <section class="panel job-form tool-form">
           <div class="form-grid">
-            <label>Job application<select id="commJobSelect"></select></label>
-            <label>Output language<select id="commLanguage"><option value="auto">Detect from vacancy</option><option value="en">English</option><option value="id">Indonesian</option></select></label>
+            <label>Job application<select data-tool-job></select></label>
+            <label>Selected CV<select data-tool-cv></select></label>
+            <label>Output language<select data-tool-language><option value="auto">Detect from vacancy</option><option value="en">English</option><option value="id">Indonesian</option></select></label>
+            <label>Recipient / contact context<input data-tool-recipient placeholder="Optional recipient name or context"></label>
           </div>
-          <label class="full-label factual-updates">Optional factual updates<textarea id="commProfile" rows="4" placeholder="Add only verified facts relevant to this application. This stays separate from the vacancy description."></textarea><small class="field-hint">Personal facts are optional. Avoid adding experience or qualifications you cannot verify.</small></label>
-          <div class="communication-tool-grid">
-            <button class="communication-tool" type="button" data-comm-type="email"><span class="communication-tool-icon">✉</span><strong>Application email</strong><small>Generate a subject and email body.</small><span class="tool-action">Generate draft →</span></button>
-            <button class="communication-tool" type="button" data-comm-type="whatsapp"><span class="communication-tool-icon">☏</span><strong>WhatsApp message</strong><small>Prepare a concise application message.</small><span class="tool-action">Generate draft →</span></button>
-            <button class="communication-tool" type="button" data-comm-type="interview"><span class="communication-tool-icon">◇</span><strong>Interview preparation</strong><small>Practice likely questions and truthful answer outlines.</small><span class="tool-action">Generate guide →</span></button>
-            <button class="communication-tool" type="button" data-comm-type="followupEmail"><span class="communication-tool-icon">✉</span><strong>Follow-up email</strong><small>Prepare a polite follow-up email.</small><span class="tool-action">Generate email →</span></button><button class="communication-tool" type="button" data-comm-type="followupWhatsApp"><span class="communication-tool-icon">☏</span><strong>Follow-up WhatsApp</strong><small>Prepare a concise follow-up chat.</small><span class="tool-action">Generate message →</span></button>
-          </div>
-          <div class="communication-output-wrap">
-            <div class="panel-heading"><div><h3 id="commOutputTitle">Generated draft</h3><p>Edit the text before copying or opening a message draft.</p></div></div>
-            <label class="full-label">Draft (editable)<textarea id="commOutput" rows="12" placeholder="Choose one of the tools above to generate a draft."></textarea></label>
-            <div class="form-footer"><div class="feature-action-left"><button class="secondary-button" type="button" id="copyComm">Copy text</button><button class="secondary-button" type="button" id="openCommEmail" hidden>Open email draft</button><button class="secondary-button" type="button" id="openCommWhatsApp" hidden>Open WhatsApp draft</button></div></div>
-            <div id="commStatus" class="ai-status" role="status" aria-live="polite">Select an application and a tool to begin.</div><div class="form-footer"><button class="secondary-button" type="button" id="saveCommDraft">Save draft</button><span id="commSaveStatus" class="field-hint">Drafts save automatically as you edit.</span></div>
-          </div>
+          <label class="full-label">Verified personal updates<textarea data-tool-profile rows="3" placeholder="Only verified facts relevant to this application."></textarea></label>
+          <label class="full-label">Task-specific instructions<textarea data-tool-instructions rows="2" placeholder="Tone, length, emphasis, or details for this task."></textarea></label>
+          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details>
+          <label class="full-label">Application Email output (editable)<textarea data-tool-output rows="12" placeholder="Generate or open a saved draft…"></textarea></label>
+          <div class="form-footer"><div class="feature-action-left"><button class="primary-button" type="button" data-tool-generate>✦ Generate</button><button class="secondary-button" type="button" data-tool-copy>Copy text</button><button class="secondary-button" type="button" data-tool-save>Save draft</button></div><div class="feature-action-right"><button class="secondary-button" type="button" data-tool-open-email hidden>Open email draft</button><button class="secondary-button" type="button" data-tool-open-wa hidden>Open WhatsApp draft</button></div></div>
+          <div class="ai-status" data-tool-status role="status" aria-live="polite">Select an application and review the context before generating.</div>
+          <p class="field-hint" data-tool-saved-status>Drafts are saved per application and tool.</p>
         </section>
       </section>
-
+      <section class="view tool-workspace" id="view-tool-whatsapp" data-tool-panel="whatsapp">
+        <div class="view-intro"><p class="eyebrow">COMMUNICATION &amp; PREPARATION</p><h2>WhatsApp Message</h2><p>Write a concise, polite application WhatsApp message.</p></div>
+        <section class="panel job-form tool-form">
+          <div class="form-grid">
+            <label>Job application<select data-tool-job></select></label>
+            <label>Selected CV<select data-tool-cv></select></label>
+            <label>Output language<select data-tool-language><option value="auto">Detect from vacancy</option><option value="en">English</option><option value="id">Indonesian</option></select></label>
+            <label>Recipient / contact context<input data-tool-recipient placeholder="Optional recipient name or context"></label>
+          </div>
+          <label class="full-label">Verified personal updates<textarea data-tool-profile rows="3" placeholder="Only verified facts relevant to this application."></textarea></label>
+          <label class="full-label">Task-specific instructions<textarea data-tool-instructions rows="2" placeholder="Tone, length, emphasis, or details for this task."></textarea></label>
+          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details>
+          <label class="full-label">WhatsApp Message output (editable)<textarea data-tool-output rows="12" placeholder="Generate or open a saved draft…"></textarea></label>
+          <div class="form-footer"><div class="feature-action-left"><button class="primary-button" type="button" data-tool-generate>✦ Generate</button><button class="secondary-button" type="button" data-tool-copy>Copy text</button><button class="secondary-button" type="button" data-tool-save>Save draft</button></div><div class="feature-action-right"><button class="secondary-button" type="button" data-tool-open-email hidden>Open email draft</button><button class="secondary-button" type="button" data-tool-open-wa hidden>Open WhatsApp draft</button></div></div>
+          <div class="ai-status" data-tool-status role="status" aria-live="polite">Select an application and review the context before generating.</div>
+          <p class="field-hint" data-tool-saved-status>Drafts are saved per application and tool.</p>
+        </section>
+      </section>
+      <section class="view tool-workspace" id="view-tool-interview" data-tool-panel="interview">
+        <div class="view-intro"><p class="eyebrow">COMMUNICATION &amp; PREPARATION</p><h2>Interview Preparation</h2><p>Prepare likely interview questions and truthful answer outlines.</p></div>
+        <section class="panel job-form tool-form">
+          <div class="form-grid">
+            <label>Job application<select data-tool-job></select></label>
+            <label>Selected CV<select data-tool-cv></select></label>
+            <label>Output language<select data-tool-language><option value="auto">Detect from vacancy</option><option value="en">English</option><option value="id">Indonesian</option></select></label>
+            <label>Recipient / contact context<input data-tool-recipient placeholder="Optional recipient name or context"></label>
+          </div>
+          <label class="full-label">Verified personal updates<textarea data-tool-profile rows="3" placeholder="Only verified facts relevant to this application."></textarea></label>
+          <label class="full-label">Task-specific instructions<textarea data-tool-instructions rows="2" placeholder="Tone, length, emphasis, or details for this task."></textarea></label>
+          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details>
+          <label class="full-label">Interview Preparation output (editable)<textarea data-tool-output rows="12" placeholder="Generate or open a saved draft…"></textarea></label>
+          <div class="form-footer"><div class="feature-action-left"><button class="primary-button" type="button" data-tool-generate>✦ Generate</button><button class="secondary-button" type="button" data-tool-copy>Copy text</button><button class="secondary-button" type="button" data-tool-save>Save draft</button></div><div class="feature-action-right"><button class="secondary-button" type="button" data-tool-open-email hidden>Open email draft</button><button class="secondary-button" type="button" data-tool-open-wa hidden>Open WhatsApp draft</button></div></div>
+          <div class="ai-status" data-tool-status role="status" aria-live="polite">Select an application and review the context before generating.</div>
+          <p class="field-hint" data-tool-saved-status>Drafts are saved per application and tool.</p>
+        </section>
+      </section>
+      <section class="view tool-workspace" id="view-tool-followupEmail" data-tool-panel="followupEmail">
+        <div class="view-intro"><p class="eyebrow">COMMUNICATION &amp; PREPARATION</p><h2>Follow-up Email</h2><p>Write a polite follow-up email using available application and contact history.</p></div>
+        <section class="panel job-form tool-form">
+          <div class="form-grid">
+            <label>Job application<select data-tool-job></select></label>
+            <label>Selected CV<select data-tool-cv></select></label>
+            <label>Output language<select data-tool-language><option value="auto">Detect from vacancy</option><option value="en">English</option><option value="id">Indonesian</option></select></label>
+            <label>Recipient / contact context<input data-tool-recipient placeholder="Optional recipient name or context"></label>
+          </div>
+          <label class="full-label">Verified personal updates<textarea data-tool-profile rows="3" placeholder="Only verified facts relevant to this application."></textarea></label>
+          <label class="full-label">Task-specific instructions<textarea data-tool-instructions rows="2" placeholder="Tone, length, emphasis, or details for this task."></textarea></label>
+          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details>
+          <label class="full-label">Follow-up Email output (editable)<textarea data-tool-output rows="12" placeholder="Generate or open a saved draft…"></textarea></label>
+          <div class="form-footer"><div class="feature-action-left"><button class="primary-button" type="button" data-tool-generate>✦ Generate</button><button class="secondary-button" type="button" data-tool-copy>Copy text</button><button class="secondary-button" type="button" data-tool-save>Save draft</button></div><div class="feature-action-right"><button class="secondary-button" type="button" data-tool-open-email hidden>Open email draft</button><button class="secondary-button" type="button" data-tool-open-wa hidden>Open WhatsApp draft</button></div></div>
+          <div class="ai-status" data-tool-status role="status" aria-live="polite">Select an application and review the context before generating.</div>
+          <p class="field-hint" data-tool-saved-status>Drafts are saved per application and tool.</p>
+        </section>
+      </section>
+      <section class="view tool-workspace" id="view-tool-followupWhatsApp" data-tool-panel="followupWhatsApp">
+        <div class="view-intro"><p class="eyebrow">COMMUNICATION &amp; PREPARATION</p><h2>Follow-up WhatsApp</h2><p>Write a concise follow-up WhatsApp message using available application and contact history.</p></div>
+        <section class="panel job-form tool-form">
+          <div class="form-grid">
+            <label>Job application<select data-tool-job></select></label>
+            <label>Selected CV<select data-tool-cv></select></label>
+            <label>Output language<select data-tool-language><option value="auto">Detect from vacancy</option><option value="en">English</option><option value="id">Indonesian</option></select></label>
+            <label>Recipient / contact context<input data-tool-recipient placeholder="Optional recipient name or context"></label>
+          </div>
+          <label class="full-label">Verified personal updates<textarea data-tool-profile rows="3" placeholder="Only verified facts relevant to this application."></textarea></label>
+          <label class="full-label">Task-specific instructions<textarea data-tool-instructions rows="2" placeholder="Tone, length, emphasis, or details for this task."></textarea></label>
+          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details>
+          <label class="full-label">Follow-up WhatsApp output (editable)<textarea data-tool-output rows="12" placeholder="Generate or open a saved draft…"></textarea></label>
+          <div class="form-footer"><div class="feature-action-left"><button class="primary-button" type="button" data-tool-generate>✦ Generate</button><button class="secondary-button" type="button" data-tool-copy>Copy text</button><button class="secondary-button" type="button" data-tool-save>Save draft</button></div><div class="feature-action-right"><button class="secondary-button" type="button" data-tool-open-email hidden>Open email draft</button><button class="secondary-button" type="button" data-tool-open-wa hidden>Open WhatsApp draft</button></div></div>
+          <div class="ai-status" data-tool-status role="status" aria-live="polite">Select an application and review the context before generating.</div>
+          <p class="field-hint" data-tool-saved-status>Drafts are saved per application and tool.</p>
+        </section>
+      </section>
       <section class="view" id="view-cv-library">
         
-        <section class="panel"><div class="panel-heading"><div><h3>Saved CV versions</h3><p>Original files are preserved in the cv-library folder.</p></div></div><div id="cvLibraryList" class="cv-library-list"></div><div class="cv-upload-area"><label>Upload an updated CV (PDF or DOCX)<input id="newCvFile" type="file" accept=".pdf,.docx,.doc"></label><label>Work category<select id="newCvCategory"><option value="fnb">Food & Beverage / Hospitality</option><option value="admin">Customer Service / Administration</option><option value="general">General / Digital / Creative</option><option value="other">Other</option></select></label><label>Language<select id="newCvLanguage"><option value="en">English</option><option value="id">Indonesian</option></select></label><button class="primary-button" id="saveNewCv" type="button">Save CV to browser</button><p class="field-hint">Uploaded CVs are stored locally and mirrored to IndexedDB. Export a JSON backup of important records regularly.</p></div></section>
+        <section class="panel"><div class="panel-heading"><div><h3>CV Library</h3><p>Original files are preserved in the cv-library folder.</p></div></div><div id="cvLibraryList" class="cv-library-list"></div><div class="cv-upload-area"><label>Upload an updated CV (PDF or DOCX)<input id="newCvFile" type="file" accept=".pdf,.docx,.doc"></label><label>Work category<select id="newCvCategory"><option value="fnb">Food & Beverage / Hospitality</option><option value="admin">Customer Service / Administration</option><option value="general">General / Digital / Creative</option><option value="other">Other</option></select></label><label>Language<select id="newCvLanguage"><option value="en">English</option><option value="id">Indonesian</option></select></label><button class="primary-button" id="saveNewCv" type="button">Save CV to browser</button><p class="field-hint">Uploaded CVs are stored locally and mirrored to IndexedDB. Export a JSON backup of important records regularly.</p></div></section>
       </section>
 
       <section class="view" id="view-followups">
@@ -243,10 +325,10 @@
                 <button class="primary-button" id="syncNow" type="button" disabled>Sync now</button>
                 <button class="secondary-button" id="pullCloud" type="button" disabled>Restore from cloud</button>
               </div>
-              <small class="field-hint">First-time setup: create a Supabase project, run the SQL file included with JobPilot v0.10, then save your project URL and publishable key. On first sync, local and cloud application records are merged by ID; newer edits win. Keep a separate JSON backup before using sync.</small>
+              <small class="field-hint">First-time setup: create a Supabase project, run the SQL file included with JobPilot v0.11, then save your project URL and publishable key. On first sync, local and cloud application records are merged by ID; newer edits win. Keep a separate JSON backup before using sync.</small>
             </div>
           </div>
-          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.10 · Personal application workspace</p></div><span class="pill status-saved">v0.10</span></div>
+          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.11 · Personal application workspace</p></div><span class="pill status-saved">v0.11</span></div>
           <div class="settings-row"><div class="settings-symbol">▤</div><div class="settings-copy"><strong>Storage</strong><p>Application records are stored locally first. Connect Supabase in Settings to sync application records and uploaded CV-library data across devices.</p></div></div>
           <div class="settings-row"><div class="settings-symbol">✦</div><div class="settings-copy"><strong>Personal AI connection</strong><p>Direct browser requests may be blocked by provider CORS rules. API keys in browser storage are not encrypted; do not share this profile with keys saved.</p></div><span class="pill pill-muted">Personal use</span></div>
           <div class="settings-row"><div class="settings-symbol">⇩</div><div class="settings-copy"><strong>Export your data</strong><p>Download your application records as a JSON backup.</p></div><button class="secondary-button" id="exportData">Export JSON</button></div>
@@ -255,7 +337,7 @@
         </section>
       </section>
 
-      <footer class="footer"><span>JobPilot <b>v0.10</b></span><span>Built for your next opportunity.</span></footer>
+      <footer class="footer"><span>JobPilot <b>v0.11</b></span><span>Built for your next opportunity.</span></footer>
     </main>
   </div>
 
