@@ -1,0 +1,61 @@
+JOBPILOT v0.15 — TESTING REPORT
+================================
+
+Scope
+-----
+Built from the supplied JobPilot_v0.14.zip. Existing storage keys, the
+jobpilot-local-db database, bundled assets, and historical test/documentation
+files were preserved. README.txt was updated as specifically requested.
+
+Automated checks
+----------------
+PASS — node --check on all 9 JavaScript files (application scripts and tests).
+PASS — tests/static-checks.js.
+PASS — tests/v0.12-migration-checks.js.
+PASS — tests/v0.15-static-checks.js: 12 checks passed, including runtime checks
+       for Subject/Subjek parsing and localStorage save availability when
+       IndexedDB snapshot storage rejects or is absent.
+PASS — Required storage keys and IndexedDB database name are still present.
+PASS — 9 bundled CV/reference PDFs, icon.svg, supabase-setup.sql, and
+       SUPABASE-SETUP.txt are present in the project.
+PASS — ZIP integrity check.
+
+Historical test suites
+----------------------
+The existing tests/v0.13-static-checks.js and tests/v0.14-static-checks.js
+were preserved unchanged as requested. Their version-specific assertions fail
+against v0.15 because they require the old v0.13/v0.14 page/version strings.
+The v0.14 suite's other 12 checks pass. These historical files were not edited
+to hide or rewrite their original results.
+
+Implementation highlights
+-------------------------
+- Optional IndexedDB migration snapshot failures no longer set
+  dataLoadFailed after the main localStorage read and JSON parse succeeded.
+- Migration backup and metadata writes are guarded by the one-time migration
+  marker; snapshot writes are best-effort and failures are logged.
+- Application details capture unsaved fields and document link/status choices
+  before add, remove, or poster replacement rerenders. Save uses the latest
+  application record.
+- Required-document rows include removal controls.
+- Text-only vacancy extraction is available after 20 characters are pasted
+  into the description field and uses the shared AI text helper.
+- Subject:, Subjek:, and Perihal: on the first non-empty draft line populate
+  the mailto subject and are removed from the email body.
+- Candidate profile persists under jobpilot.v15.userProfile, synchronizes
+  between document and communication profile fields, and has a reset action.
+- Added No Response and required-document layout styles.
+- README version/release notes and sync tombstone documentation updated.
+
+Not verified in this environment
+--------------------------------
+- Live browser interaction across actual Android/Acode WebView versions.
+- Live AI provider requests and CORS behavior.
+- Real Supabase account sync, conflict resolution, and recovery.
+- End-to-end manual backup/restore using a populated production browser profile.
+
+Recommendation
+--------------
+Before using v0.15 with real records, export a fresh JSON backup and test with
+a copy of the existing data. Do not treat static/runtime helper checks as a
+substitute for real-browser and configured-Supabase verification.

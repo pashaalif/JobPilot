@@ -184,3 +184,11 @@ html[data-theme="dark"] .context-preview pre{color:#aeb8ca}
 
 /* v0.13: keep the sidebar usable while hiding its scrollbar chrome. */
 .sidebar{overflow:hidden;min-height:0}.sidebar .nav{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none;min-height:0}.sidebar .nav::-webkit-scrollbar{display:none;width:0;height:0}.required-document-row{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}.required-document-row:last-child{border-bottom:0}.required-document-row>strong{font-size:12px}.required-document-row .detail-edit-field{margin:0}.required-document-row .detail-edit-field select{width:100%;min-width:0}
+
+
+/* v0.15: status and required-document controls */
+.status-no-response{background:#f3f0ff;color:#5f3dc4}
+.inline-add-required{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.inline-add-required>.detail-edit-field{flex:1 1 220px;margin:0}
+.required-document-header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+[data-theme="dark"] .status-no-response{background:#302650;color:#d0bfff}

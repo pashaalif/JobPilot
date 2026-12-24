@@ -7,20 +7,31 @@
   let selectedPosterDataUrl = "";
   const views = ["dashboard", "applications", "capture", "documents", "communications", "cv-library", "additional-documents", "followups", "settings", "tool-email", "tool-whatsapp", "tool-interview", "tool-followupEmail", "tool-followupWhatsApp"];
   let currentPage = 1;
+  let dataLoadFailed = false;
   let applications = loadApplications();
   let nextPublicId = 1;
-  let dataLoadFailed = false;
   let toastTimer;
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
   function loadApplications() {
+    let saved;
+    let parsed;
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      const parsed = saved ? JSON.parse(saved) : [];
+      saved = localStorage.getItem(STORAGE_KEY);
+      parsed = saved ? JSON.parse(saved) : [];
       if (!Array.isArray(parsed)) throw new Error("Application data is not an array; original data was left untouched.");
-      // Non-destructive, idempotent migration. Never remove legacy fields or keys.
+    } catch (error) {
+      dataLoadFailed = true;
+      console.error("Could not read JobPilot data; original storage will not be overwritten:", error);
+      try { showToast("Application data could not be read. Original data is preserved; export or recover it before editing."); } catch {}
+      return [];
+    }
+
+    // A localStorage read/parse succeeded. Optional IndexedDB recovery must never
+    // disable ordinary localStorage saves.
+    try {
       const used = new Set(parsed.map(x => x && x.publicId).filter(Boolean));
       let seq = Number(localStorage.getItem("jobpilot.v12.nextApplicationNumber") || 1);
       for (const item of parsed) {
@@ -35,31 +46,32 @@
         if (!Array.isArray(item.requiredDocuments)) item.requiredDocuments = [];
         if (!item.cvType) item.cvType = "general";
       }
-      // Persist migrated records only after a serialized snapshot has been created.
-      if (saved && parsed.some(x => x && x.publicId)) {
-        try {
-          const backupKey = "jobpilot.v12.preMigrationBackup";
-          const snapshot = JSON.stringify({createdAt:new Date().toISOString(), raw:saved});
-          if (window.JobPilotLocalDB?.putRecord) {
-            window.JobPilotLocalDB.putRecord(backupKey, snapshot).then(() => {
-              Storage.prototype.removeItem.call(localStorage, backupKey);
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-              localStorage.setItem("jobpilot.v12.nextApplicationNumber", String(seq));
-              localStorage.setItem("jobpilot.v12.migrationVersion", "1");
-            }).catch(migrationError => { dataLoadFailed = true; console.warn("IndexedDB migration snapshot failed; original data was retained.", migrationError); showToast("Migration paused because a recovery snapshot could not be saved. Your original data remains preserved."); });
-          } else {
-            dataLoadFailed = true;
-            console.warn("IndexedDB recovery storage is unavailable; migration persistence was blocked.");
-          }
-        } catch (migrationError) { dataLoadFailed = true; console.warn("JobPilot migration snapshot could not be written; original key retained and future writes blocked for safety.", migrationError); }
+
+      const migrationVersion = localStorage.getItem("jobpilot.v12.migrationVersion");
+      if (saved && migrationVersion !== "1" && parsed.some(x => x && x.publicId)) {
+        const backupKey = "jobpilot.v12.preMigrationBackup";
+        const snapshot = { createdAt: new Date().toISOString(), raw: saved };
+        // Persist the migrated array and one-time marker synchronously so that
+        // reloads are deterministic even if IndexedDB is unavailable.
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        localStorage.setItem("jobpilot.v12.nextApplicationNumber", String(seq));
+        localStorage.setItem("jobpilot.v12.migrationVersion", "1");
+        Promise.resolve()
+          .then(() => {
+            if (typeof window.JobPilotLocalDB?.putRecord !== "function") throw new Error("IndexedDB recovery storage is unavailable.");
+            return window.JobPilotLocalDB.putRecord(backupKey, snapshot);
+          })
+          .catch(migrationError => console.warn("Optional IndexedDB migration snapshot failed; localStorage data remains available.", migrationError));
       }
-      return parsed;
-    } catch (error) {
-      dataLoadFailed = true;
-      console.error("Could not read JobPilot data; original storage will not be overwritten:", error);
-      try { showToast("Application data could not be read. Original data is preserved; export or recover it before editing."); } catch {}
-      return [];
+    } catch (migrationError) {
+      // Only a localStorage write failure should affect the normal save guard.
+      if (migrationError && (migrationError.name === "QuotaExceededError" || migrationError.name === "SecurityError")) {
+        console.warn("Application migration metadata could not be saved; existing data was read successfully.", migrationError);
+      } else {
+        console.warn("Application migration encountered a non-fatal issue.", migrationError);
+      }
     }
+    return parsed;
   }
 
   function persist() {
@@ -178,8 +190,44 @@
       const linked = library.documents.find(item => item.id === doc.linkedDocumentId);
       const expired = linked?.expiryDate && linked.expiryDate < new Date().toISOString().slice(0,10);
       const status = expired ? "Expired" : (linked ? "Available" : (doc.linkedDocumentId ? "Missing" : (doc.status || "Needs review")));
-      return `<div class="required-document-row"><strong>${escapeHTML(name)}</strong><label class="detail-edit-field"><span>Match library document</span><select name="requiredDocLink${i}">${options}</select></label><label class="detail-edit-field"><span>Status</span><select name="requiredDocStatus${i}">${["Needs review","Available","Missing","Expired","Not required"].map(x=>`<option ${x===status?'selected':''}>${x}</option>`).join("")}</select></label>${linked?`<small class="field-hint">Linked file: ${escapeHTML(linked.filename||linked.name)}</small>`:'<small class="field-hint">Select a file from Additional Documents Library to mark it as available.</small>'}</div>`;
+      return `<div class="required-document-row"><strong>${escapeHTML(name)}</strong><label class="detail-edit-field"><span>Match library document</span><select name="requiredDocLink${i}">${options}</select></label><label class="detail-edit-field"><span>Status</span><select name="requiredDocStatus${i}">${["Needs review","Available","Missing","Expired","Not required"].map(x=>`<option ${x===status?'selected':''}>${x}</option>`).join("")}</select></label>${linked?`<small class="field-hint">Linked file: ${escapeHTML(linked.filename||linked.name)}</small>`:'<small class="field-hint">Select a file from Additional Documents Library to mark it as available.</small>'}<button type="button" class="icon-button" data-remove-req-doc="${i}" aria-label="Remove ${escapeHTML(name)}">Remove</button></div>`;
     }).join("");
+  }
+
+
+  function captureDetailFormDraft(id) {
+    const currentJob = applications.find(item => item.id === id);
+    const form = $("#detailEditForm");
+    if (!currentJob || !form) return currentJob;
+    const data = new FormData(form);
+    const updated = { ...currentJob };
+    for (const [key, value] of data.entries()) {
+      if (!key.startsWith("requiredDocStatus") && !key.startsWith("requiredDocLink")) updated[key] = String(value).trim();
+    }
+    let library = { documents: [] };
+    try {
+      const parsed = JSON.parse(localStorage.getItem("jobpilot.v06.extra") || "{}");
+      library.documents = Array.isArray(parsed.documents) ? parsed.documents : [];
+    } catch {}
+    updated.requiredDocuments = (Array.isArray(currentJob.requiredDocuments) ? currentJob.requiredDocuments : []).map((raw, i) => {
+      const doc = typeof raw === "string" ? { name: raw, status: "Needs review", confirmed: false } : { ...(raw || {}) };
+      const linkedDocumentId = String(form.querySelector(`[name="requiredDocLink${i}"]`)?.value || "");
+      const linked = library.documents.find(item => item.id === linkedDocumentId);
+      let status = String(form.querySelector(`[name="requiredDocStatus${i}"]`)?.value || doc.status || "Needs review");
+      if (linked) {
+        doc.linkedDocumentId = linked.id;
+        doc.linkedDocumentName = linked.name;
+        doc.linkedDocumentExpiry = linked.expiryDate || "";
+        status = linked.expiryDate && linked.expiryDate < new Date().toISOString().slice(0, 10) ? "Expired" : (status === "Needs review" || status === "Missing" ? "Available" : status);
+      } else {
+        delete doc.linkedDocumentId;
+        delete doc.linkedDocumentName;
+        delete doc.linkedDocumentExpiry;
+      }
+      return { ...doc, status };
+    });
+    applications = applications.map(item => item.id === id ? updated : item);
+    return updated;
   }
 
   function showApplicationDetails(id) {
@@ -209,9 +257,12 @@
       if (!file) return;
       if (!file.type.startsWith("image/")) { showToast("Choose a supported image file for the job poster."); replacePosterInput.value = ""; return; }
       try {
+        captureDetailFormDraft(id);
         const compressed = await compressImageFile(file, { maxDimension: 1600, targetBytes: 1050000 });
         const dataUrl = compressed.dataUrl;
-        const updated = {...job, posterDataUrl:dataUrl, posterImageMeta:{originalBytes:compressed.originalBytes,compressedBytes:compressed.compressedBytes,width:compressed.width,height:compressed.height}, updatedAt:new Date().toISOString()};
+        captureDetailFormDraft(id);
+        const currentJob = applications.find(item => item.id === id) || job;
+        const updated = {...currentJob, posterDataUrl:dataUrl, posterImageMeta:{originalBytes:compressed.originalBytes,compressedBytes:compressed.compressedBytes,width:compressed.width,height:compressed.height}, updatedAt:new Date().toISOString()};
         applications = applications.map(item=>item.id===id?updated:item);
         if (!persist()) return;
         renderAll(); showToast("Job poster replaced and saved."); showApplicationDetails(id);
@@ -221,7 +272,7 @@
       const field = $("#customRequiredDocumentName");
       const name = String(field?.value || "").trim();
       if (!name) { showToast("Enter the name of the required document first."); field?.focus(); return; }
-      const current = applications.find(item => item.id === id);
+      const current = captureDetailFormDraft(id) || applications.find(item => item.id === id);
       if (!current) { showToast("This application could not be found. Close and reopen its details."); return; }
       const docs = Array.isArray(current.requiredDocuments) ? current.requiredDocuments : [];
       if (docs.some(raw => String(typeof raw === "string" ? raw : raw?.name || "").trim().toLowerCase() === name.toLowerCase())) { showToast("That required document is already listed."); return; }
@@ -231,12 +282,26 @@
       showApplicationDetails(id);
       showToast("Required document added to this application.");
     });
+    body.querySelectorAll("[data-remove-req-doc]").forEach(button => button.addEventListener("click", () => {
+      const current = captureDetailFormDraft(id) || applications.find(item => item.id === id);
+      if (!current) { showToast("This application could not be found. Close and reopen its details."); return; }
+      const index = Number(button.dataset.removeReqDoc);
+      const docs = Array.isArray(current.requiredDocuments) ? current.requiredDocuments : [];
+      if (!Number.isInteger(index) || index < 0 || index >= docs.length) return;
+      const updated = { ...current, requiredDocuments: docs.filter((_, i) => i !== index), updatedAt: new Date().toISOString() };
+      applications = applications.map(item => item.id === id ? updated : item);
+      if (!persist()) return;
+      showApplicationDetails(id);
+      showToast("Required document removed.");
+    }));
     $("#detailSave").onclick = () => {
       const form = $("#detailEditForm"); if (!form.reportValidity()) return;
-      const data = new FormData(form); const updated = {...job};
-      const previousStatus = job.status || "Saved";
+      const data = new FormData(form);
+      const currentJob = applications.find(item => item.id === id) || job;
+      const updated = {...currentJob};
+      const previousStatus = currentJob.status || "Saved";
       for (const [key,value] of data.entries()) { if (!key.startsWith("requiredDocStatus") && !key.startsWith("requiredDocLink")) updated[key] = String(value).trim(); }
-      updated.requiredDocuments = (Array.isArray(job.requiredDocuments)?job.requiredDocuments:[]).map((raw,i)=>{ const doc = typeof raw === "string" ? {name:raw,status:"Needs review",confirmed:false} : {...raw}; const linkedDocumentId=String(body.querySelector(`[name="requiredDocLink${i}"]`)?.value || data.get(`requiredDocLink${i}`) || ""); let library={documents:[]}; try{const parsed=JSON.parse(localStorage.getItem("jobpilot.v06.extra")||"{}");library.documents=Array.isArray(parsed.documents)?parsed.documents:[]}catch{} const linked=library.documents.find(item=>item.id===linkedDocumentId); let status=String(body.querySelector(`[name="requiredDocStatus${i}"]`)?.value || data.get(`requiredDocStatus${i}`) || doc.status || "Needs review"); if(linked){doc.linkedDocumentId=linked.id;doc.linkedDocumentName=linked.name;doc.linkedDocumentExpiry=linked.expiryDate||"";if(linked.expiryDate&&linked.expiryDate<new Date().toISOString().slice(0,10))status="Expired";else if(status==="Needs review"||status==="Missing")status="Available";}else{delete doc.linkedDocumentId;delete doc.linkedDocumentName;delete doc.linkedDocumentExpiry;} return {...doc,status}; });
+      updated.requiredDocuments = (Array.isArray(currentJob.requiredDocuments)?currentJob.requiredDocuments:[]).map((raw,i)=>{ const doc = typeof raw === "string" ? {name:raw,status:"Needs review",confirmed:false} : {...raw}; const linkedDocumentId=String(body.querySelector(`[name="requiredDocLink${i}"]`)?.value || data.get(`requiredDocLink${i}`) || ""); let library={documents:[]}; try{const parsed=JSON.parse(localStorage.getItem("jobpilot.v06.extra")||"{}");library.documents=Array.isArray(parsed.documents)?parsed.documents:[]}catch{} const linked=library.documents.find(item=>item.id===linkedDocumentId); let status=String(body.querySelector(`[name="requiredDocStatus${i}"]`)?.value || data.get(`requiredDocStatus${i}`) || doc.status || "Needs review"); if(linked){doc.linkedDocumentId=linked.id;doc.linkedDocumentName=linked.name;doc.linkedDocumentExpiry=linked.expiryDate||"";if(linked.expiryDate&&linked.expiryDate<new Date().toISOString().slice(0,10))status="Expired";else if(status==="Needs review"||status==="Missing")status="Available";}else{delete doc.linkedDocumentId;delete doc.linkedDocumentName;delete doc.linkedDocumentExpiry;} return {...doc,status}; });
       const detected = extractRequiredDocuments([updated.applicationInstructions || "", updated.requirements || ""].join("\n"));
       const existingDocs = Array.isArray(updated.requiredDocuments) ? updated.requiredDocuments : [];
       const knownDocNames = new Set(existingDocs.map(raw => String(typeof raw === "string" ? raw : raw?.name || "").trim().toLowerCase()));
@@ -454,7 +519,7 @@
   function exportData() {
     const backup = {
       app: "JobPilot",
-      version: "0.14",
+      version: "0.15",
       exportedAt: new Date().toISOString(),
       applications,
       indexedDBRecords: null,
@@ -657,12 +722,15 @@
 
   function updatePosterUI() {
     const hasImage = Boolean(selectedPosterDataUrl);
+    const pastedText = String($("#jobForm")?.elements?.namedItem("description")?.value || "").trim();
+    const canExtract = hasImage || pastedText.length >= 20;
     $("#posterEmpty").hidden = hasImage;
     $("#posterPreview").hidden = !hasImage;
     $("#posterPreview").src = hasImage ? selectedPosterDataUrl : "";
     $("#removePoster").hidden = !hasImage;
-    $("#extractPoster").disabled = !hasImage;
+    $("#extractPoster").disabled = !canExtract;
     $("#posterDropzone").classList.toggle("has-image", hasImage);
+    $("#extractPoster").title = canExtract ? (hasImage ? "Extract vacancy details from the poster image" : "Extract vacancy details from pasted job text") : "Add a poster image or paste at least 20 characters of vacancy text";
   }
 
   function clearPoster(showMessage = true) {
@@ -713,8 +781,10 @@
   }
 
   async function extractPoster() {
-    if (!selectedPosterDataUrl) {
-      setAIStatus("Choose or paste a poster image first.", "error");
+    const vacancyText = String($("#jobForm")?.elements?.namedItem("description")?.value || "").trim();
+    const hasImage = Boolean(selectedPosterDataUrl);
+    if (!hasImage && vacancyText.length < 20) {
+      setAIStatus("Add a poster image or paste at least 20 characters of vacancy text first.", "error");
       return;
     }
     const settings = getAISettings();
@@ -725,10 +795,13 @@
     const button = $("#extractPoster");
     button.disabled = true;
     button.textContent = "Extracting…";
-    setAIStatus("Sending poster to the selected AI provider…", "info");
+    setAIStatus(hasImage ? "Sending poster to the selected AI provider…" : "Extracting vacancy details from pasted text…", "info");
     $("#extractionReview").hidden = true;
     try {
-      const data = await callAIWithKeys(settings, selectedPosterDataUrl);
+      const extractionPrompt = `Extract job vacancy details from the following pasted vacancy text. Return only valid JSON with fields company, role, location, email, whatsapp, deadline, source, description, requirements, applicationInstructions, nextAction, notes, missingFields. Use arrays for requirements, applicationInstructions, and missingFields. Preserve the source language where possible. Do not invent details; use empty strings or arrays for unknown values.\n\nVACANCY TEXT:\n${vacancyText}`;
+      const data = hasImage
+        ? await callAIWithKeys(settings, selectedPosterDataUrl)
+        : parseAIJSON(await window.JobPilotAI.generateText(extractionPrompt, 0.1));
       const form = $("#jobForm");
       const map = {
         company: "company", role: "role", location: "location", email: "email",
@@ -756,7 +829,8 @@
     } catch (error) {
       setAIStatus(`Extraction failed: ${error.message}`, "error");
     } finally {
-      button.disabled = !selectedPosterDataUrl;
+      const currentText = String($("#jobForm")?.elements?.namedItem("description")?.value || "").trim();
+      button.disabled = !selectedPosterDataUrl && currentText.length < 20;
       button.textContent = "✦ Extract with AI";
     }
   }
@@ -974,6 +1048,7 @@
 
     $("#cancelForm").addEventListener("click", () => navigate("dashboard"));
     $("#jobForm").addEventListener("submit", saveJob);
+    $("#jobForm").elements.namedItem("description")?.addEventListener("input", updatePosterUI);
     $("#searchInput").addEventListener("input", () => { currentPage=1; renderApplications(); });
     ["#statusFilter","#methodFilter","#followupFilter","#sortApplications"].forEach(sel=>$(sel)?.addEventListener("change",()=>{currentPage=1;renderApplications()}));
     $("#pageSize")?.addEventListener("change",()=>{currentPage=1;renderApplications()});

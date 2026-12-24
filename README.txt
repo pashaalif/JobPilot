@@ -1,9 +1,22 @@
-JOBPILOT v0.14 — PERSONAL JOB APPLICATION WORKSPACE
+JOBPILOT v0.15 — PERSONAL JOB APPLICATION WORKSPACE
 ==================================================
 
 This version preserves the original v0.4 visual design and extends it with
 English navigation, an SVG app icon, clickable application detail views, a CV library, AI document generation, professionally styled DOCX/PDF export,
 contact-message drafts, follow-up suggestions, drag-and-drop poster upload, and optional Supabase cross-device sync.
+
+V0.14–V0.15 RELEASE NOTES
+------------------------
+- v0.14: fixed duplicate settings/poster event bindings, date parsing, text
+  line breaks, CV type selector duplication, and shared AI key rotation. Added
+  IndexedDB cloud-apply snapshots and deletion tombstones.
+- v0.15: fixed optional IndexedDB migration snapshots so unavailable IndexedDB
+  does not block localStorage saves; migration snapshots are created only once.
+  Application details now preserve unsaved form edits while adding/replacing or
+  removing required documents. Vacancy extraction supports pasted job text.
+  Email drafts recognize Subject/Subjek/Perihal lines, and the candidate profile
+  persists under jobpilot.v15.userProfile. Added status/document-control styles
+  and styling for the No Response status and required-document controls.
 
 START HERE
 ----------
@@ -87,7 +100,6 @@ IMPORTANT LIMITATIONS
   review and a manual send action.
 - Follow-up suggestions are local hints; the app does not send messages or
   run background notifications while closed.
-- Uploaded CVs stay in this browser only. They are not synced across devices.
 
 DATA
 ----
@@ -127,9 +139,10 @@ Sync behavior and boundaries:
   on different devices can still overwrite cloud state. For best results, let
   a sync finish before editing the same application on two devices.
 - The first sync merges application records by ID and keeps the record with
-  the latest updatedAt/createdAt timestamp. Deletions are not represented as
-  tombstones, so a previously synced deleted item could reappear if an older
-  copy is later merged. This is a prototype sync implementation.
+  the latest updatedAt/createdAt timestamp. Deletions are tracked through
+  deletedIds tombstones so older copies of deleted applications, uploaded CVs,
+  and supporting documents can be filtered during merge. This remains a
+  prototype sync implementation; test recovery and conflict scenarios carefully.
 - Authentication and row-level security are configured by the SQL script.
   Keep your account password private. The project URL and publishable/anon key
   are designed to be used by browser apps; do not paste a service-role key.

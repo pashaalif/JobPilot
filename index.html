@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101828">
-  <title>JobPilot v0.14 — Personal Job Workspace</title>
+  <title>JobPilot v0.15 — Personal Job Workspace</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -14,7 +14,7 @@
       <div class="brand">
         <div class="brand-mark"><img src="icon.svg" alt="" width="27" height="27"></div>
         <div><strong>JobPilot</strong><small>Job search workspace</small></div>
-        <span class="version">v0.14</span>
+        <span class="version">v0.15</span>
       </div>
       <nav class="nav" aria-label="Main navigation">
         <div class="nav-group">
@@ -153,7 +153,7 @@
             <label>Matched CV<select id="docCvSelect"></select></label>
             <label>Output language<select id="docLanguage"><option value="auto">Detect from vacancy</option><option value="en">English</option><option value="id">Indonesian</option></select></label>
           </div>
-          <label class="full-label">Your factual profile / additional experience<textarea id="docProfile" rows="4" placeholder="Optional updates to your CV, genuine experience, skills, or achievements. Do not include anything you cannot verify."></textarea></label>
+          <label class="full-label">Your factual profile / additional experience<textarea id="docProfile" rows="4" placeholder="Optional updates to your CV, genuine experience, skills, or achievements. Do not include anything you cannot verify."></textarea></label><button type="button" class="secondary-button" id="resetDocProfile">Reset to default profile</button>
           <details class="context-preview" open><summary>AI context preview</summary><pre id="docContextPreview">Choose a job to preview the context used for document generation.</pre></details>
           <label class="full-label">Saved draft versions<select id="docVersions"><option value="current">Current draft</option></select></label>
           <label class="full-label">Generated draft (editable)<textarea id="docOutput" rows="16" placeholder="Choose a job and generate a draft…"></textarea></label>
@@ -334,10 +334,10 @@
                 <button class="primary-button" id="syncNow" type="button" disabled>Sync now</button>
                 <button class="secondary-button" id="pullCloud" type="button" disabled>Restore from cloud</button>
               </div>
-              <small class="field-hint">First-time setup: create a Supabase project, run the SQL file included with JobPilot v0.14, then save your project URL and publishable key. On first sync, local and cloud application records are merged by ID; newer edits win. Keep a separate JSON backup before using sync.</small>
+              <small class="field-hint">First-time setup: create a Supabase project, run the SQL file included with JobPilot v0.15, then save your project URL and publishable key. On first sync, local and cloud application records are merged by ID; newer edits win. Keep a separate JSON backup before using sync.</small>
             </div>
           </div>
-          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.14 · Personal application workspace</p></div><span class="pill status-saved">v0.14</span></div>
+          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.15 · Personal application workspace</p></div><span class="pill status-saved">v0.15</span></div>
           <div class="settings-row"><div class="settings-symbol">▤</div><div class="settings-copy"><strong>Storage</strong><p>Application records are stored locally first. Connect Supabase in Settings to sync application records and uploaded CV-library data across devices.</p></div></div>
           <div class="settings-row"><div class="settings-symbol">✦</div><div class="settings-copy"><strong>Personal AI connection</strong><p>Direct browser requests may be blocked by provider CORS rules. API keys in browser storage are not encrypted; do not share this profile with keys saved.</p></div><span class="pill pill-muted">Personal use</span></div>
           <div class="settings-row"><div class="settings-symbol">⇩</div><div class="settings-copy"><strong>Export your data</strong><p>Download your application records as a JSON backup.</p></div><button class="secondary-button" id="exportData">Export JSON</button></div>
@@ -346,7 +346,7 @@
         </section>
       </section>
 
-      <footer class="footer"><span>JobPilot <b>v0.14</b></span><span>Built for your next opportunity.</span></footer>
+      <footer class="footer"><span>JobPilot <b>v0.15</b></span><span>Built for your next opportunity.</span></footer>
     </main>
   </div>
 

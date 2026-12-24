@@ -1,0 +1,49 @@
+JOBPILOT v0.15 — POST-GENERATION REVIEW CHECKLIST
+==================================================
+
+Use this checklist after opening index.html in Acode Preview or a browser.
+Mark items only after actually testing them.
+
+A. Storage and migration
+[ ] Open existing v0.14 data in a separate test profile/copy.
+[ ] Confirm existing applications, CVs, settings, and drafts remain available.
+[ ] Confirm a failed or unavailable IndexedDB snapshot does not block local saves.
+[ ] Confirm the pre-migration snapshot is attempted only once after migrationVersion=1.
+[ ] Export a JSON backup and verify the file opens as valid JSON.
+
+B. Application details and required documents
+[ ] Edit application fields, add a required document, and confirm unsaved edits remain.
+[ ] Change document library links/statuses, then add or remove a different requirement.
+[ ] Remove a required document and verify only that item is removed.
+[ ] Replace the job poster and verify unsaved form edits survive the rerender.
+[ ] Save details and confirm newly detected requirements are merged without overwriting links/statuses.
+
+C. Pasted vacancy text and AI extraction
+[ ] Paste at least 20 characters into the vacancy description without an image.
+[ ] Confirm Extract with AI becomes enabled.
+[ ] Run extraction with configured AI and verify fields populate accurately.
+[ ] Confirm missing/invalid AI configuration gives an actionable error.
+[ ] Test image-based extraction separately.
+
+D. Email drafts
+[ ] Generate a draft whose first non-empty line is Subject: ...
+[ ] Repeat with Subjek: and Perihal: ...
+[ ] Open the email link and verify the extracted subject appears in the mail client subject field.
+[ ] Confirm the subject line and following blank line are not duplicated in the email body.
+[ ] Confirm drafts without a subject line use the appropriate fallback subject.
+
+E. Master candidate profile
+[ ] Edit #docProfile and reload; verify the value persists.
+[ ] Edit a [data-tool-profile] field and reload; verify the same master profile persists.
+[ ] Confirm document and communication profile fields stay synchronized during editing.
+[ ] Use Reset to default profile and verify the default profile is restored.
+
+F. Visual and regression checks
+[ ] Confirm the No Response status pill is styled in light and dark themes.
+[ ] Confirm required-document add/remove controls fit on mobile and desktop.
+[ ] Confirm all five Communication & Preparation generators still work.
+[ ] Confirm all 9 bundled PDFs and the icon load from the extracted folder.
+[ ] Test configured Supabase sync and recovery using non-production test data.
+
+Record failures and device/browser details in TESTING-v0.15.txt or separate notes.
+Static checks passed does not mean every manual item above is already verified.
