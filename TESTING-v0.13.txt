@@ -1,0 +1,51 @@
+JobPilot v0.13 — Testing Report
+===============================
+
+Baseline and scope
+------------------
+- Built from the available JobPilot v0.12 ZIP.
+- The original v0.10, v0.11, and v0.12 archives were not modified.
+- v0.13 includes the 14 authorized scope items and a post-generation review checklist.
+
+Checks performed
+----------------
+PASS — JavaScript syntax checks: app.js, features.js, sync.js, local-db.js.
+PASS — Existing v0.12 static-check suite: generator pages, unique HTML IDs, navigation hooks, application controls, and AI context markers.
+PASS — Existing v0.12 migration/feature guard checks.
+PASS — New v0.13 static checks: Additional Documents view registration, Generate Documents label, all five generator panels, five draft-version selectors, guarded version handlers, local image compression hooks, linked required-document checklist hooks, library edit action, tailored provider error hooks, hidden scrollbar CSS, and unique HTML IDs.
+PASS — ZIP archive integrity verified after packaging.
+
+Source-level issues fixed
+-------------------------
+- Added Additional Documents Library to the navigation view allowlist and workspace-open event dispatch. Previously, navigate() rejected the view because it was absent from the allowlist.
+- Fixed a generator initialization mismatch: the generator code expected a draft-version selector that the five tool panels did not contain. This caused initialization to throw before Generate click handlers could be attached. Added the missing selectors and made the handler null-safe.
+- Added local browser image resizing/compression for job posters and image attachments in the Additional Documents Library. No external image-compression API is used.
+- Connected application required-document entries to selectable Additional Documents Library records and expiry/status display.
+- Added edit and remove actions for supporting document records.
+- Added more actionable AI request errors and safer generation failure status messages.
+- Changed the Documents submenu label to Generate Documents and updated visible release labels.
+- Added sidebar scrollbar-hiding CSS while retaining overflow scrolling.
+
+Not verified / manual testing still required
+-------------------------------------------
+NOT VERIFIED — Interactive real-browser click-through for every page. A headless Chromium smoke attempt stalled in this environment and did not yield a reliable interactive test result.
+NOT VERIFIED — Live AI generation with a real provider key. Test each of Email, WhatsApp, Interview, Follow-up Email, and Follow-up WhatsApp using the configured browser.
+NOT VERIFIED — Actual image compression quality/readability on the user's phone and representative poster files. Review small text in the compressed preview.
+NOT VERIFIED — Real localStorage quota failures and recovery with a large existing dataset.
+NOT VERIFIED — End-to-end Supabase sign-in, offline changes, conflicts, and sync. Requires the user's configured Supabase project.
+NOT VERIFIED — Backup/restore of real application records, poster bytes, and library file bytes.
+NOT VERIFIED — Accessibility and scrollbar behavior on all target mobile browsers and keyboard-only navigation.
+
+Data safety notes
+-----------------
+- The legacy application and settings localStorage keys were retained.
+- No original archive was overwritten.
+- Back up v0.12 data before trying v0.13 with real records.
+- Do not treat static checks as proof that live AI, browser storage recovery, or cloud sync passed.
+- The localStorage application dataset remains size-limited. Image compression helps image attachments, but does not compress PDF or DOCX files.
+- Required-document matching is a user-selected link to a library record; it does not infer ownership solely from a matching name.
+
+Release assessment
+------------------
+Package/static validation: PASS.
+Full interactive release validation: INCOMPLETE until all NOT VERIFIED items above are tested in the target browser and configured cloud environment.

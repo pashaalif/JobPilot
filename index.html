@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101828">
-  <title>JobPilot v0.12 — Personal Job Workspace</title>
+  <title>JobPilot v0.13 — Personal Job Workspace</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -14,7 +14,7 @@
       <div class="brand">
         <div class="brand-mark"><img src="icon.svg" alt="" width="27" height="27"></div>
         <div><strong>JobPilot</strong><small>Job search workspace</small></div>
-        <span class="version">v0.12</span>
+        <span class="version">v0.13</span>
       </div>
       <nav class="nav" aria-label="Main navigation">
         <div class="nav-group">
@@ -24,7 +24,7 @@
         <button class="nav-item" data-view="applications"><span>▤</span> Applications</button>
         <div class="nav-group documents-nav-group">
           <div class="nav-parent-row"><button class="nav-item" data-view="documents"><span>✦</span> Documents</button></div>
-          <div class="nav-submenu"><button class="nav-subitem" data-view="documents">Generated Documents</button><button class="nav-subitem" data-view="cv-library">CV Library</button><button class="nav-subitem" data-view="additional-documents">Additional Documents Library</button></div>
+          <div class="nav-submenu"><button class="nav-subitem" data-view="documents">Generate Documents</button><button class="nav-subitem" data-view="cv-library">CV Library</button><button class="nav-subitem" data-view="additional-documents">Additional Documents Library</button></div>
         </div>
         <div class="nav-group communication-nav-group">
           <div class="nav-parent-row"><button class="nav-item" data-view="communications"><span>☏</span> Communication &amp; Preparation</button></div>
@@ -191,7 +191,7 @@
           </div>
           <label class="full-label">Verified personal updates<textarea data-tool-profile rows="3" placeholder="Only verified facts relevant to this application."></textarea></label>
           <label class="full-label">Task-specific instructions<textarea data-tool-instructions rows="2" placeholder="Tone, length, emphasis, or details for this task."></textarea></label>
-          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details>
+          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details><label class="full-label">Saved draft versions<select data-tool-versions><option value="current">Current draft</option></select></label>
           <label class="full-label">Application Email output (editable)<textarea data-tool-output rows="12" placeholder="Generate or open a saved draft…"></textarea></label>
           <div class="form-footer"><div class="feature-action-left"><button class="primary-button" type="button" data-tool-generate>✦ Generate</button><button class="secondary-button" type="button" data-tool-copy>Copy text</button><button class="secondary-button" type="button" data-tool-save>Save draft</button></div><div class="feature-action-right"><button class="secondary-button" type="button" data-tool-open-email hidden>Open email draft</button><button class="secondary-button" type="button" data-tool-open-wa hidden>Open WhatsApp draft</button></div></div>
           <div class="ai-status" data-tool-status role="status" aria-live="polite">Select an application and review the context before generating.</div>
@@ -209,7 +209,7 @@
           </div>
           <label class="full-label">Verified personal updates<textarea data-tool-profile rows="3" placeholder="Only verified facts relevant to this application."></textarea></label>
           <label class="full-label">Task-specific instructions<textarea data-tool-instructions rows="2" placeholder="Tone, length, emphasis, or details for this task."></textarea></label>
-          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details>
+          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details><label class="full-label">Saved draft versions<select data-tool-versions><option value="current">Current draft</option></select></label>
           <label class="full-label">WhatsApp Message output (editable)<textarea data-tool-output rows="12" placeholder="Generate or open a saved draft…"></textarea></label>
           <div class="form-footer"><div class="feature-action-left"><button class="primary-button" type="button" data-tool-generate>✦ Generate</button><button class="secondary-button" type="button" data-tool-copy>Copy text</button><button class="secondary-button" type="button" data-tool-save>Save draft</button></div><div class="feature-action-right"><button class="secondary-button" type="button" data-tool-open-email hidden>Open email draft</button><button class="secondary-button" type="button" data-tool-open-wa hidden>Open WhatsApp draft</button></div></div>
           <div class="ai-status" data-tool-status role="status" aria-live="polite">Select an application and review the context before generating.</div>
@@ -227,7 +227,7 @@
           </div>
           <label class="full-label">Verified personal updates<textarea data-tool-profile rows="3" placeholder="Only verified facts relevant to this application."></textarea></label>
           <label class="full-label">Task-specific instructions<textarea data-tool-instructions rows="2" placeholder="Tone, length, emphasis, or details for this task."></textarea></label>
-          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details>
+          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details><label class="full-label">Saved draft versions<select data-tool-versions><option value="current">Current draft</option></select></label>
           <label class="full-label">Interview Preparation output (editable)<textarea data-tool-output rows="12" placeholder="Generate or open a saved draft…"></textarea></label>
           <div class="form-footer"><div class="feature-action-left"><button class="primary-button" type="button" data-tool-generate>✦ Generate</button><button class="secondary-button" type="button" data-tool-copy>Copy text</button><button class="secondary-button" type="button" data-tool-save>Save draft</button></div><div class="feature-action-right"><button class="secondary-button" type="button" data-tool-open-email hidden>Open email draft</button><button class="secondary-button" type="button" data-tool-open-wa hidden>Open WhatsApp draft</button></div></div>
           <div class="ai-status" data-tool-status role="status" aria-live="polite">Select an application and review the context before generating.</div>
@@ -245,7 +245,7 @@
           </div>
           <label class="full-label">Verified personal updates<textarea data-tool-profile rows="3" placeholder="Only verified facts relevant to this application."></textarea></label>
           <label class="full-label">Task-specific instructions<textarea data-tool-instructions rows="2" placeholder="Tone, length, emphasis, or details for this task."></textarea></label>
-          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details>
+          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details><label class="full-label">Saved draft versions<select data-tool-versions><option value="current">Current draft</option></select></label>
           <label class="full-label">Follow-up Email output (editable)<textarea data-tool-output rows="12" placeholder="Generate or open a saved draft…"></textarea></label>
           <div class="form-footer"><div class="feature-action-left"><button class="primary-button" type="button" data-tool-generate>✦ Generate</button><button class="secondary-button" type="button" data-tool-copy>Copy text</button><button class="secondary-button" type="button" data-tool-save>Save draft</button></div><div class="feature-action-right"><button class="secondary-button" type="button" data-tool-open-email hidden>Open email draft</button><button class="secondary-button" type="button" data-tool-open-wa hidden>Open WhatsApp draft</button></div></div>
           <div class="ai-status" data-tool-status role="status" aria-live="polite">Select an application and review the context before generating.</div>
@@ -263,7 +263,7 @@
           </div>
           <label class="full-label">Verified personal updates<textarea data-tool-profile rows="3" placeholder="Only verified facts relevant to this application."></textarea></label>
           <label class="full-label">Task-specific instructions<textarea data-tool-instructions rows="2" placeholder="Tone, length, emphasis, or details for this task."></textarea></label>
-          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details>
+          <details class="context-preview"><summary>Preview AI context before generating</summary><pre data-tool-context>Choose a job and CV to preview the context.</pre></details><label class="full-label">Saved draft versions<select data-tool-versions><option value="current">Current draft</option></select></label>
           <label class="full-label">Follow-up WhatsApp output (editable)<textarea data-tool-output rows="12" placeholder="Generate or open a saved draft…"></textarea></label>
           <div class="form-footer"><div class="feature-action-left"><button class="primary-button" type="button" data-tool-generate>✦ Generate</button><button class="secondary-button" type="button" data-tool-copy>Copy text</button><button class="secondary-button" type="button" data-tool-save>Save draft</button></div><div class="feature-action-right"><button class="secondary-button" type="button" data-tool-open-email hidden>Open email draft</button><button class="secondary-button" type="button" data-tool-open-wa hidden>Open WhatsApp draft</button></div></div>
           <div class="ai-status" data-tool-status role="status" aria-live="polite">Select an application and review the context before generating.</div>
@@ -334,10 +334,10 @@
                 <button class="primary-button" id="syncNow" type="button" disabled>Sync now</button>
                 <button class="secondary-button" id="pullCloud" type="button" disabled>Restore from cloud</button>
               </div>
-              <small class="field-hint">First-time setup: create a Supabase project, run the SQL file included with JobPilot v0.11, then save your project URL and publishable key. On first sync, local and cloud application records are merged by ID; newer edits win. Keep a separate JSON backup before using sync.</small>
+              <small class="field-hint">First-time setup: create a Supabase project, run the SQL file included with JobPilot v0.13, then save your project URL and publishable key. On first sync, local and cloud application records are merged by ID; newer edits win. Keep a separate JSON backup before using sync.</small>
             </div>
           </div>
-          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.11 · Personal application workspace</p></div><span class="pill status-saved">v0.11</span></div>
+          <div class="settings-row"><div class="settings-symbol">▣</div><div class="settings-copy"><strong>Project version</strong><p>JobPilot v0.13 · Personal application workspace</p></div><span class="pill status-saved">v0.13</span></div>
           <div class="settings-row"><div class="settings-symbol">▤</div><div class="settings-copy"><strong>Storage</strong><p>Application records are stored locally first. Connect Supabase in Settings to sync application records and uploaded CV-library data across devices.</p></div></div>
           <div class="settings-row"><div class="settings-symbol">✦</div><div class="settings-copy"><strong>Personal AI connection</strong><p>Direct browser requests may be blocked by provider CORS rules. API keys in browser storage are not encrypted; do not share this profile with keys saved.</p></div><span class="pill pill-muted">Personal use</span></div>
           <div class="settings-row"><div class="settings-symbol">⇩</div><div class="settings-copy"><strong>Export your data</strong><p>Download your application records as a JSON backup.</p></div><button class="secondary-button" id="exportData">Export JSON</button></div>
@@ -346,7 +346,7 @@
         </section>
       </section>
 
-      <footer class="footer"><span>JobPilot <b>v0.11</b></span><span>Built for your next opportunity.</span></footer>
+      <footer class="footer"><span>JobPilot <b>v0.13</b></span><span>Built for your next opportunity.</span></footer>
     </main>
   </div>
 

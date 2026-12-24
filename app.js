@@ -5,7 +5,7 @@
   const AI_SETTINGS_KEY = "jobpilot.v03.geminiSettings";
   const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
   let selectedPosterDataUrl = "";
-  const views = ["dashboard", "applications", "capture", "documents", "communications", "cv-library", "followups", "settings", "tool-email", "tool-whatsapp", "tool-interview", "tool-followupEmail", "tool-followupWhatsApp"];
+  const views = ["dashboard", "applications", "capture", "documents", "communications", "cv-library", "additional-documents", "followups", "settings", "tool-email", "tool-whatsapp", "tool-interview", "tool-followupEmail", "tool-followupWhatsApp"];
   let currentPage = 1;
   let applications = loadApplications();
   let nextPublicId = 1;
@@ -116,12 +116,12 @@
     });
     // Every submenu is intentionally persistent and expanded, including future groups.
     $$(".nav-submenu").forEach(menu => { menu.hidden = false; menu.setAttribute("aria-hidden", "false"); });
-    const titles = { dashboard: "Dashboard", applications: "Applications", capture: "Add a job", documents: "Documents", communications: "Communication & Preparation", "cv-library": "CV Library", followups: "Applications", settings: "Settings", "tool-email":"Application Email", "tool-whatsapp":"WhatsApp Message", "tool-interview":"Interview Preparation", "tool-followupEmail":"Follow-up Email", "tool-followupWhatsApp":"Follow-up WhatsApp" };
+    const titles = { dashboard: "Dashboard", applications: "Applications", capture: "Add a job", documents: "Generate Documents", "additional-documents": "Additional Documents Library", communications: "Communication & Preparation", "cv-library": "CV Library", followups: "Applications", settings: "Settings", "tool-email":"Application Email", "tool-whatsapp":"WhatsApp Message", "tool-interview":"Interview Preparation", "tool-followupEmail":"Follow-up Email", "tool-followupWhatsApp":"Follow-up WhatsApp" };
     $("#pageTitle").textContent = titles[view] || "JobPilot";
     $("#sidebar").classList.remove("open");
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (view === "applications") renderApplications();
-    if (["documents","communications","cv-library",...views.filter(v=>v.startsWith("tool-"))].includes(view)) window.dispatchEvent(new CustomEvent("jobpilot:workspace-open", {detail:{view}}));
+    if (["documents","communications","cv-library","additional-documents",...views.filter(v=>v.startsWith("tool-"))].includes(view)) window.dispatchEvent(new CustomEvent("jobpilot:workspace-open", {detail:{view}}));
   }
 
   function statusClass(status) {
@@ -157,6 +157,22 @@
       </article>`;
   }
 
+  function renderRequiredDocumentsHTML(job) {
+    let library = {documents:[]};
+    try { const parsed = JSON.parse(localStorage.getItem("jobpilot.v06.extra") || "{}"); library.documents = Array.isArray(parsed.documents) ? parsed.documents : []; } catch {}
+    const docs = Array.isArray(job.requiredDocuments) ? job.requiredDocuments : [];
+    if (!docs.length) return '<p>No requirements extracted yet. Add requirements manually in the application instructions.</p>';
+    return docs.map((raw, i) => {
+      const doc = typeof raw === "string" ? {name:raw,status:"Needs review",confirmed:false} : (raw || {});
+      const name = doc.name || `Required document ${i+1}`;
+      const options = ['<option value="">Not linked to a library file</option>', ...library.documents.map(item => `<option value="${escapeHTML(item.id)}" ${doc.linkedDocumentId===item.id?'selected':''}>${escapeHTML(item.name)}${item.expiryDate?` · expires ${escapeHTML(item.expiryDate)}`:''}</option>`)].join("");
+      const linked = library.documents.find(item => item.id === doc.linkedDocumentId);
+      const expired = linked?.expiryDate && linked.expiryDate < new Date().toISOString().slice(0,10);
+      const status = expired ? "Expired" : (linked ? "Available" : (doc.linkedDocumentId ? "Missing" : (doc.status || "Needs review")));
+      return `<div class="required-document-row"><strong>${escapeHTML(name)}</strong><label class="detail-edit-field"><span>Match library document</span><select name="requiredDocLink${i}">${options}</select></label><label class="detail-edit-field"><span>Status</span><select name="requiredDocStatus${i}">${["Needs review","Available","Missing","Expired","Not required"].map(x=>`<option ${x===status?'selected':''}>${x}</option>`).join("")}</select></label>${linked?`<small class="field-hint">Linked file: ${escapeHTML(linked.filename||linked.name)}</small>`:'<small class="field-hint">Select a file from Additional Documents Library to mark it as available.</small>'}</div>`;
+    }).join("");
+  }
+
   function showApplicationDetails(id) {
     const job = applications.find(item => item.id === id);
     if (!job) return;
@@ -172,7 +188,7 @@
       ${input('recruiterName','Recruiter name',job.recruiterName)}${input('interviewDate','Interview date & time',job.interviewDate,'datetime-local')}${input('followUpDate','Follow-up date',job.followUpDate,'date')}${input('nextAction','Next action',job.nextAction)}
       <label class="detail-edit-field full"><span>CV type</span><select name="cvType"><option value="general" ${job.cvType==='general'?'selected':''}>General / Digital / Creative</option><option value="fnb" ${job.cvType==='fnb'?'selected':''}>Food &amp; Beverage / Hospitality</option><option value="admin" ${job.cvType==='admin'?'selected':''}>Customer Service / Administration</option></select></label>${input('conversationNotes','Recruiter conversation notes',job.conversationNotes,'textarea',true)}${input('requirements','Requirements',job.requirements,'textarea',true)}${input('applicationInstructions','Application instructions',job.applicationInstructions,'textarea',true)}${input('description','Job description',job.description,'textarea',true)}
       <label class="detail-edit-field full"><span>CV type</span><select name="cvType"><option value="general" ${job.cvType==='general'?'selected':''}>General / Digital / Creative</option><option value="fnb" ${job.cvType==='fnb'?'selected':''}>Food &amp; Beverage / Hospitality</option><option value="admin" ${job.cvType==='admin'?'selected':''}>Customer Service / Administration</option></select></label>
-    </form><section class="activity-history"><h3>Saved job poster</h3>${job.posterDataUrl?`<img src="${job.posterDataUrl}" alt="Saved job poster" style="max-width:100%;max-height:420px;object-fit:contain"><p><a href="${job.posterDataUrl}" download="${escapeHTML((job.publicId||'job')+'-poster.png')}">Open / download poster</a></p>`:'<p>No poster attached.</p>'}<label class="detail-edit-field"><span>Replace poster image (max 1.3 MB)</span><input type="file" id="replaceJobPoster" accept="image/*"></label></section><section class="activity-history"><h3>Required documents · review checklist</h3>${(job.requiredDocuments||[]).map((d,i)=>`<p>${escapeHTML(d.name||d)} — ${escapeHTML(d.status||'Needs review')}</p>`).join('')||'<p>No requirements extracted yet. Add requirements manually in the application instructions.</p>'}</section><section class="activity-history"><h3>Activity history</h3>${(Array.isArray(job.timeline)?job.timeline:[]).slice().reverse().map(item=>`<p><strong>${escapeHTML(item.type||'Update')}</strong> · ${escapeHTML(new Date(item.at||Date.now()).toLocaleString())}${item.from?` · ${escapeHTML(item.from)} → ${escapeHTML(item.to||'')}`:''}</p>`).join('')||'<p>No activity recorded yet.</p>'}</section>`;
+    </form><section class="activity-history"><h3>Saved job poster</h3>${job.posterDataUrl?`<img src="${job.posterDataUrl}" alt="Saved job poster" style="max-width:100%;max-height:420px;object-fit:contain"><p><a href="${job.posterDataUrl}" download="${escapeHTML((job.publicId||'job')+'-poster.png')}">Open / download poster</a></p>`:'<p>No poster attached.</p>'}<label class="detail-edit-field"><span>Replace poster image (max 1.3 MB)</span><input type="file" id="replaceJobPoster" accept="image/*"></label></section><section class="activity-history"><h3>Required documents · review checklist</h3>${renderRequiredDocumentsHTML(job)}</section><section class="activity-history"><h3>Activity history</h3>${(Array.isArray(job.timeline)?job.timeline:[]).slice().reverse().map(item=>`<p><strong>${escapeHTML(item.type||'Update')}</strong> · ${escapeHTML(new Date(item.at||Date.now()).toLocaleString())}${item.from?` · ${escapeHTML(item.from)} → ${escapeHTML(item.to||'')}`:''}</p>`).join('')||'<p>No activity recorded yet.</p>'}</section>`;
     // datetime-local inputs require a local YYYY-MM-DDTHH:mm value.
     const dt = body.querySelector('[name="interviewDate"]');
     if (dt && job.interviewDate) { const d = new Date(job.interviewDate); if (!Number.isNaN(d.getTime())) dt.value = new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); }
@@ -183,10 +199,11 @@
     if (replacePosterInput) replacePosterInput.addEventListener("change", async () => {
       const file = replacePosterInput.files && replacePosterInput.files[0];
       if (!file) return;
-      if (!file.type.startsWith("image/") || file.size > 1300000) { showToast("Choose an image under 1.3 MB so it can be safely stored in this browser."); replacePosterInput.value = ""; return; }
+      if (!file.type.startsWith("image/")) { showToast("Choose a supported image file for the job poster."); replacePosterInput.value = ""; return; }
       try {
-        const dataUrl = await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file)});
-        const updated = {...job, posterDataUrl:dataUrl, updatedAt:new Date().toISOString()};
+        const compressed = await compressImageFile(file, { maxDimension: 1600, targetBytes: 1050000 });
+        const dataUrl = compressed.dataUrl;
+        const updated = {...job, posterDataUrl:dataUrl, posterImageMeta:{originalBytes:compressed.originalBytes,compressedBytes:compressed.compressedBytes,width:compressed.width,height:compressed.height}, updatedAt:new Date().toISOString()};
         applications = applications.map(item=>item.id===id?updated:item);
         if (!persist()) return;
         renderAll(); showToast("Job poster replaced and saved."); showApplicationDetails(id);
@@ -196,8 +213,8 @@
       const form = $("#detailEditForm"); if (!form.reportValidity()) return;
       const data = new FormData(form); const updated = {...job};
       const previousStatus = job.status || "Saved";
-      for (const [key,value] of data.entries()) { if (!key.startsWith("requiredDocStatus")) updated[key] = String(value).trim(); }
-      updated.requiredDocuments = (Array.isArray(job.requiredDocuments)?job.requiredDocuments:[]).map((doc,i)=>({...doc,status:String(data.get(`requiredDocStatus${i}`)||doc.status||"Needs review")}));
+      for (const [key,value] of data.entries()) { if (!key.startsWith("requiredDocStatus") && !key.startsWith("requiredDocLink")) updated[key] = String(value).trim(); }
+      updated.requiredDocuments = (Array.isArray(job.requiredDocuments)?job.requiredDocuments:[]).map((raw,i)=>{ const doc = typeof raw === "string" ? {name:raw,status:"Needs review",confirmed:false} : {...raw}; const linkedDocumentId=String(body.querySelector(`[name="requiredDocLink${i}"]`)?.value || data.get(`requiredDocLink${i}`) || ""); let library={documents:[]}; try{const parsed=JSON.parse(localStorage.getItem("jobpilot.v06.extra")||"{}");library.documents=Array.isArray(parsed.documents)?parsed.documents:[]}catch{} const linked=library.documents.find(item=>item.id===linkedDocumentId); let status=String(body.querySelector(`[name="requiredDocStatus${i}"]`)?.value || data.get(`requiredDocStatus${i}`) || doc.status || "Needs review"); if(linked){doc.linkedDocumentId=linked.id;doc.linkedDocumentName=linked.name;doc.linkedDocumentExpiry=linked.expiryDate||"";if(linked.expiryDate&&linked.expiryDate<new Date().toISOString().slice(0,10))status="Expired";else if(status==="Needs review"||status==="Missing")status="Available";}else{delete doc.linkedDocumentId;delete doc.linkedDocumentName;delete doc.linkedDocumentExpiry;} return {...doc,status}; });
       const now = new Date().toISOString();
       updated.timeline = Array.isArray(updated.timeline) ? updated.timeline : [];
       if (updated.status !== previousStatus) updated.timeline.push({at:now,type:"status",from:previousStatus,to:updated.status});
@@ -319,7 +336,7 @@
     const duplicate = applications.find(item => String(item.company||'').trim().toLowerCase() === company.toLowerCase() && String(item.role||'').trim().toLowerCase() === role.toLowerCase());
     if (duplicate && !window.confirm(`A similar application already exists: ${duplicate.role} at ${duplicate.company}. Save another record anyway?`)) return;
     if (selectedPosterDataUrl && selectedPosterDataUrl.length > 1800000) {
-      showToast("This poster is too large for safe localStorage storage. Please use a smaller image before saving.");
+      showToast("The compressed poster still exceeds the safe local storage limit. Choose a smaller image; your existing records are unchanged.");
       return;
     }
     const now = new Date().toISOString();
@@ -690,24 +707,44 @@
     if (showMessage) setAIStatus("Poster image removed.", "info");
   }
 
-  function loadPosterFile(file) {
+  async function compressImageFile(file, options = {}) {
+    const maxDimension = options.maxDimension || 1600;
+    const targetBytes = options.targetBytes || 1300000;
+    if (!file || !file.type || !file.type.startsWith("image/")) throw new Error("Choose a supported image file.");
+    const bitmap = await createImageBitmap(file);
+    try {
+      const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext("2d", { alpha: false });
+      if (!ctx) throw new Error("This browser cannot process the image.");
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      let quality = 0.82;
+      let blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+      while (blob && blob.size > targetBytes && quality > 0.48) {
+        quality = Math.max(0.48, quality - 0.1);
+        blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+      }
+      if (!blob) throw new Error("The browser could not encode the image.");
+      const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result || "")); reader.onerror = () => reject(new Error("Compressed image could not be read.")); reader.readAsDataURL(blob); });
+      return { dataUrl, originalBytes: file.size, compressedBytes: blob.size, width: canvas.width, height: canvas.height, mimeType: "image/jpeg" };
+    } finally { bitmap.close?.(); }
+  }
+  window.JobPilotImageTools = window.JobPilotImageTools || { compressFile: compressImageFile };
+
+  async function loadPosterFile(file) {
     if (!file) return;
-    if (!file.type || !file.type.startsWith("image/")) {
-      setAIStatus("That file is not recognized as an image. Try JPG, PNG, or WEBP.", "error");
-      return;
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setAIStatus("Image is too large. Choose an image under 8 MB.", "error");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      selectedPosterDataUrl = String(reader.result || "");
+    if (!file.type || !file.type.startsWith("image/")) { setAIStatus("That file is not recognized as an image. Choose JPG, PNG, or WEBP.", "error"); return; }
+    if (file.size > MAX_IMAGE_BYTES) { setAIStatus("This image exceeds the 8 MB processing limit. Choose a smaller image or resize it first.", "error"); return; }
+    try {
+      const result = await compressImageFile(file, { maxDimension: 1600, targetBytes: 1050000 });
+      selectedPosterDataUrl = result.dataUrl;
       updatePosterUI();
-      setAIStatus("Image loaded. Tap Extract with AI to read the poster.", "success");
-    };
-    reader.onerror = () => setAIStatus("Could not read that image. Try choosing it again.", "error");
-    reader.readAsDataURL(file);
+      const reduction = Math.max(0, Math.round((1 - result.compressedBytes / Math.max(1, result.originalBytes)) * 100));
+      setAIStatus(`Image ready (${(result.originalBytes/1024).toFixed(0)} KB → ${(result.compressedBytes/1024).toFixed(0)} KB, ${reduction}% smaller). Review the preview, then extract details.`, "success");
+    } catch (error) { console.error(error); setAIStatus("Image compression failed. The previously saved poster, if any, has not been changed. Try another image or a smaller file.", "error"); }
   }
 
   async function extractPoster() {

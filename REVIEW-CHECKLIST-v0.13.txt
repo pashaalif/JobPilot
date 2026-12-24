@@ -1,0 +1,59 @@
+JobPilot v0.13 — Post-Generation Review Checklist
+================================================
+Mark [x] only after performing the check. Use [!] for failed and [?] for not verified.
+
+A. Package and baseline
+[ ] The v0.13 ZIP opens and contains the expected app files.
+[ ] Original v0.10 and v0.11 backups remain untouched.
+[ ] A separate JSON backup of existing v0.12 data was created before testing.
+
+B. Navigation and interface
+[ ] The Documents submenu says “Generate Documents”.
+[ ] Additional Documents Library opens when clicked.
+[ ] Add, open/download, edit, and remove library document actions work.
+[ ] No duplicate page headers appear; active navigation and dark mode remain correct.
+[ ] Sidebar scrolling works on mobile and desktop while scrollbar chrome is hidden.
+
+C. AI generation
+[ ] Email Generate works with valid AI configuration.
+[ ] WhatsApp Generate works with valid AI configuration.
+[ ] Interview Generate works with valid AI configuration.
+[ ] Follow-up Email Generate works with valid AI configuration.
+[ ] Follow-up WhatsApp Generate works with valid AI configuration.
+[ ] Missing AI configuration displays an actionable message.
+[ ] Provider errors (authentication, model, quota, server, or network) are reported clearly.
+[ ] Generated drafts use the correct application and current AI context.
+[ ] A failed generation does not intentionally replace a previously saved draft.
+
+D. Images and documents
+[ ] A large job poster is compressed locally without an external compression API.
+[ ] Original and compressed image sizes are reported; the compressed preview remains readable.
+[ ] A failed compression/save does not silently replace an existing saved poster.
+[ ] Required-document entries can be linked to library files per application.
+[ ] Missing, available, expired, and needs-review statuses behave correctly.
+[ ] Removing a linked library file does not falsely leave it marked as available.
+[ ] Poster and supporting-file bytes survive a supported backup/restore test.
+
+E. Data safety and compatibility
+[ ] Legacy applications, settings, CVs, and drafts remain readable.
+[ ] Repeated migration does not duplicate records or change stable IDs.
+[ ] An interrupted or failed migration leaves recoverable original data.
+[ ] Application A and B drafts remain separate after switching and reloading.
+[ ] Offline sync, retry, and conflict scenarios are tested where configured.
+[ ] No success status appears for an unconfirmed save, restore, or sync.
+
+F. Release validation
+[ ] JavaScript syntax checks pass.
+[ ] Static checks and ZIP integrity checks pass.
+[ ] Existing CV Library and previously working features pass regression tests.
+[ ] Actual browser tests are recorded separately from static checks.
+[ ] The test report accurately lists passed, failed, and not-verified items.
+[ ] No release-blocking data-corruption or core-generation defect remains.
+
+Test environment (device/browser/date):
+____________________________________________________________
+
+Failures, steps to reproduce, and notes:
+____________________________________________________________
+____________________________________________________________
+____________________________________________________________

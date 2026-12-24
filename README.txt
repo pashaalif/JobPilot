@@ -1,4 +1,4 @@
-JOBPILOT v0.11 — PERSONAL JOB APPLICATION WORKSPACE
+JOBPILOT v0.13 — PERSONAL JOB APPLICATION WORKSPACE
 ==================================================
 
 This version preserves the original v0.4 visual design and extends it with
@@ -33,7 +33,7 @@ FEATURES
 - Existing application tracker and local JSON backup remain in place.
 
 
-V0.11 RELEASE NOTES
+V0.13 RELEASE NOTES
 -------------------
 - All sidebar submenu groups are permanently expanded. Active parent and child
   navigation states are highlighted; the sidebar scrolls independently on phones.
@@ -176,3 +176,18 @@ V0.11 VALIDATION NOTES
 - Live AI requests and Supabase multi-device sync require the user's own configuration and were not live-tested during packaging.
 - Communication tools have a dedicated submenu, but share a common generator/output workspace in this build; fully isolated independent pages remain incomplete.
 - PDF/DOCX layout depends on browser print behavior and external libraries; inspect exported documents before sending.
+
+
+V0.13 FIXES AND VALIDATION NOTES
+--------------------------------
+- Fixed Additional Documents Library navigation registration.
+- Fixed generator initialization: each C&P panel now has the draft-version selector expected by its script, preventing initialization from stopping before Generate handlers are bound.
+- Added local browser image compression for poster and supporting-image files. PDF and other non-image files are not recompressed.
+- Added application-level links between required-document checklist items and supporting-library records.
+- Added edit/remove support for additional-document metadata and clearer workflow errors.
+- Preserved the existing localStorage keys and application record format.
+- See TESTING-v0.13.txt and REVIEW-CHECKLIST-v0.13.txt for validation status and manual test steps.
+
+IMPORTANT
+---------
+Make a JSON backup before testing an upgrade with real data. Automated syntax/static checks do not prove live AI generation or Supabase behavior. Test those with your own configured browser and cloud project before relying on them.
